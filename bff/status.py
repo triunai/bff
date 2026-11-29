@@ -67,13 +67,23 @@ def _ranked(repo, snap):
     return rows
 
 
+NO_COUNTS = {"pass": None, "fail": None, "running": None, "not_wired": None}
+
+
+def _gates_entry(state, counted, repo):
+    """Counts only when the gates feed is ok; otherwise null counts and a hint, never a zero for a missing feed."""
+    if state != "ok":
+        return {"state": state, **NO_COUNTS, "hint": "Run `bff gates scan` in " + str(repo)}
+    return {"state": "ok", **counted}
+
+
 def _from_loop(repo, snap):
     ranked = _ranked(repo, snap)
     gates = snap.get("gates", {})
     entry = {"repo": str(repo), "source": "loop",
              "worst": {k: ranked[0][k] for k in ("stage", "state", "next")} if ranked else None,
              "stages": [{"id": s["id"], "state": s["state"]} for s in snap.get("stages", [])],
-             "gates": {"pass": gates.get("pass", 0), "fail": gates.get("fail", 0), "running": gates.get("running", 0), "not_wired": gates.get("notWired", 0)}}
+             "gates": _gates_entry(gates.get("state", "missing"), {"pass": gates.get("pass", 0), "fail": gates.get("fail", 0), "running": gates.get("running", 0), "not_wired": gates.get("notWired", 0)}, repo)}
     return entry, ranked
 
 
@@ -83,8 +93,8 @@ def _gates_only(repo, note):
         state, _hint, gate_views, _ci = gates_cli.views(Path(repo))
         counted = gates_cli.counts(gate_views)
     except (ValueError, OSError, trusted_bin.TimeoutExpired):
-        counted = {"pass": 0, "fail": 0, "running": 0, "not_wired": 0}
-    return {"repo": str(repo), "source": "gates-only", "worst": None, "stages": [], "gates": counted, "note": note}
+        state, counted = "missing", {}
+    return {"repo": str(repo), "source": "gates-only", "worst": None, "stages": [], "gates": _gates_entry(state, counted, repo), "note": note}
 
 
 def collect(repos, runner=None):
@@ -112,7 +122,10 @@ def render(report):
     for entry in report["repos"]:
         g = entry["gates"]
         lines.append(entry["repo"] + "  [" + entry["source"] + "]")
-        lines.append("  gates: " + str(g["pass"]) + " pass, " + str(g["fail"]) + " fail, " + str(g["running"]) + " running, " + str(g["not_wired"]) + " not wired")
+        if g.get("state", "ok") == "ok":
+            lines.append("  gates: " + str(g["pass"]) + " pass, " + str(g["fail"]) + " fail, " + str(g["running"]) + " running, " + str(g["not_wired"]) + " not wired")
+        else:
+            lines.append("  gates: not scanned (" + g.get("hint", "Run `bff gates scan`") + ")")
         if entry["worst"]:
             lines.append("  worst: " + entry["worst"]["stage"] + " " + entry["worst"]["state"] + " - " + entry["worst"]["next"])
         if entry.get("note"):

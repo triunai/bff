@@ -26,7 +26,7 @@ The command prints ONE line: a `LoopSnapshot` (`work/loop-contract.ts`: `{v:1, r
 ```
 
 - `stages` has the 10 stage ids and their states, in `STAGES` order.
-- `gates` counts the repo's gate states (`not_wired` counts gates whose state is `not-wired`).
+- `gates` counts the repo's gate states (`not_wired` counts gates whose state is `not-wired`) and carries `state` (`ok`, `missing` or `invalid`). When `state` is not `ok` the four counts are `null` and a `hint` names the command to run: a repo with no gates manifest is "not scanned", never a row of zeros.
 - `next` ranks every stage that has a `next` phrase: state `fail > running > warn > unknown`, then stage order (`inputs, todo, orchestration, harness, sandbox, model, testing, review, ship, hygiene`), then repo order. States `ok` and `not-connected` are not listed.
 - `worst` is the first entry of that ranking for the repo, or `null` when nothing needs attention.
 

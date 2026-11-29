@@ -41,6 +41,23 @@ class Status(unittest.TestCase):
         self.assertIn("/r/a", text)
         self.assertIn("gates:", text)
 
+    def test_missing_gates_feed_is_null_not_zero(self):
+        snap = json.loads(DEMO)
+        snap["gates"] = {**snap.get("gates", {}), "state": "missing", "pass": 0, "fail": 0, "running": 0, "notWired": 0}
+        report = status.collect([Path("/r/a")], runner=lambda argv: (0, json.dumps(snap)))
+        gates = report["repos"][0]["gates"]
+        self.assertEqual(gates["state"], "missing")
+        self.assertIsNone(gates["pass"])
+        text = status.render(report)
+        self.assertIn("not scanned", text)
+        self.assertNotIn("0 pass", text)
+
+    def test_gates_only_without_manifest_is_not_scanned(self):
+        with tempfile.TemporaryDirectory() as d:
+            report = status.collect([Path(d)], runner=lambda argv: (1, ""))
+        self.assertIsNone(report["repos"][0]["gates"]["pass"])
+        self.assertIn("not scanned", status.render(report))
+
     def test_repo_list_finds_one_and_two_levels(self):
         with tempfile.TemporaryDirectory() as home:
             (Path(home) / "Repos" / "a" / ".git").mkdir(parents=True)

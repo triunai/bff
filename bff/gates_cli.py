@@ -1,6 +1,6 @@
 """`bff gates scan|status|mark|ci|wire`: the command line over gates_scan, gates_log and gates_ci (docs/gates-format.md).
 
-The files live in <git-common-dir>/bff/gates/. `mark` never breaks the hook that calls it: it always exits 0 and the hook keeps its own exit code.
+The files live in <git-common-dir>/bff/gates/. `mark` never breaks the hook that calls it: a recording failure never changes the hook's exit code (the wired line also keeps it).
 `wire` only prints lefthook lines; nothing here rewrites lefthook.yml.
 """
 
@@ -66,12 +66,7 @@ def views(repo, now_ms=None):
     if manifest is None or manifest.get("v") != 1:
         return "invalid", "manifest.json is unreadable. Run `bff gates scan` in " + str(repo) + " to rewrite it.", [], None
     ci = _read_json(gdir / CI)
-    lines = []
-    for name in (gates_log.ROTATED, gates_log.RUNS):
-        try:
-            lines.extend((gdir / name).read_text(encoding="utf-8", errors="replace").splitlines()[-2000:])
-        except OSError:
-            pass
+    lines = gates_log._read_runs(gdir)
     now = now_ms if now_ms is not None else int(time.time() * 1000)
     return "ok", None, gates_log.reduce(manifest, lines, ci, now), ci
 
@@ -178,7 +173,7 @@ def add_parser(commands):
             sub.add_argument("--interval", type=int, default=120, help="Seconds between fetches with --watch (minimum 30)")
         if name == "wire":
             sub.add_argument("--print", dest="print_only", action="store_true", help="Accepted for clarity; wire only ever prints")
-    mark = actions.add_parser("mark", help="Record the start or end of a gate run (always exits 0)")
+    mark = actions.add_parser("mark", help="Record the start or end of a gate run (a recording failure never changes the hook's exit code)")
     mark.add_argument("mark", choices=("start", "end"))
     mark.add_argument("gate")
     mark.add_argument("--exit", type=int, default=0, help="With end: the gate's exit code")
