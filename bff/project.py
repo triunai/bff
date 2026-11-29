@@ -6,8 +6,9 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
+import time
 
-from . import trusted_bin
+from . import gates_log, trusted_bin
 
 PROFILE = {
     "schema_version": 1,
@@ -203,6 +204,8 @@ def inspect_spine(paths):
 def run_checks(profile, repo):
     results = []
     for name, argv in profile["checks"].items():
+        started = time.monotonic()
+        status, code = "error", None
         try:
             # A bare program name is found in the fixed trusted directories (never PATH); a path must itself be absolute and trusted.
             # An absolute path is the user's explicit choice in their own profile (location is theirs; ownership, mode and directory-chain checks still apply).
@@ -215,8 +218,13 @@ def run_checks(profile, repo):
             results.append({"name": name, "argv": argv,
                             "status": "pass" if result.returncode == 0 else "nonzero",
                             "returncode": result.returncode, "stdout": result.stdout, "stderr": result.stderr})
+            status, code = gates_log.status_for(result.returncode)
         except FileNotFoundError as exc:
             results.append({"name": name, "argv": argv, "status": "missing-executable", "error": str(exc)})
+            status, code = "error", 127
         except (OSError, trusted_bin.TimeoutExpired, UnicodeError) as exc:
             results.append({"name": name, "argv": argv, "status": "tool-error", "error": str(exc)})
+            status = "timeout" if isinstance(exc, trusted_bin.TimeoutExpired) else "error"
+        # One end record per check for the Factory loop (docs/gates-format.md). It never changes the result above.
+        gates_log.record_check(repo, name, status, code, started)
     return results

@@ -176,7 +176,8 @@ export const NAV_HIDDEN: ReadonlySet<NavId> = new Set<NavId>([]);
 export const navTargets: Readonly<Record<NavId, readonly string[]>> = {
   home: ["home"], terminal: ["terminal"],
   calls: ["inspector"],
-  work: ["work", ...(GRAPH_ENABLED ? ["work.graph"] : []), "work.board", "work.factory", "work.decisions"],
+  // work.loop and work.procs (0.4.0) need no tracker; their one-click route is "Open View…", which lists every registry panel (app.tsx openView palette).
+  work: ["work", ...(GRAPH_ENABLED ? ["work.graph"] : []), "work.board", "work.factory", "work.decisions", "work.loop", "work.procs"],
   history: ["work"],
   calendar: ["calendar", "calendar.day"], health: ["health"], archive: ["archive"],
 };

@@ -1,5 +1,5 @@
 {
-  "version": "0.3.2",
+  "version": "0.4.0",
   "files": [
     "ARCHITECTURE.md",
     "CHANGELOG.md",
@@ -10,6 +10,10 @@
     "bff/__main__.py",
     "bff/cli.py",
     "bff/doctor.py",
+    "bff/gates_ci.py",
+    "bff/gates_cli.py",
+    "bff/gates_log.py",
+    "bff/gates_scan.py",
     "bff/herdr.py",
     "bff/herdr_observer.py",
     "bff/launch.py",
@@ -20,6 +24,7 @@
     "bff/project.py",
     "bff/prompt.py",
     "bff/state.py",
+    "bff/status.py",
     "bff/trusted_bin.py",
     "bff/update.py",
     "bff/update_notice.py",

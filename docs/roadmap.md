@@ -2,6 +2,14 @@
 
 Items move from here into a release (and a ledger entry) when they are built and verified. Each says why it matters and where the evidence came from.
 
+## Next after 0.4.0 (what the 0.4.0 changelog says did not land)
+
+- Run the LOOP tab in a real interactive terminal (0.4.0 checked it with fixtures and golden frames only).
+- Readers for the Factory loop feeds that still say "not connected": incidents, spine threads, leases, and a wired testing station.
+- Join lanes to processes so the Processes view can offer a "stop" verdict (it has none today).
+- Run `bff gates` against a real lefthook and live `gh`, and the BB panels against a running BB.
+- Bead-to-evidence link: block a bead close without a green run (deferred to 0.5).
+
 ## v0.1.2 candidates — Osiris call inspector (from owner screenshots, 2026-10-05)
 
 Source: the owner watched a live Claude Code session in Osiris. In that session's own log, 34 of 717 tool calls were marked as errors, and about half of those were not real failures.

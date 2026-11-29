@@ -149,7 +149,7 @@ class CompatTests(Fake):
         data = osiris.load_compat()
         self.assertEqual(data["osiris"]["id"], "tool-observer")
         self.assertIs(data["osiris"]["published"], True)
-        self.assertEqual((data["osiris"]["source"], data["osiris"]["version"]), (osiris.BUNDLED_SOURCE, "0.3.2"))
+        self.assertEqual((data["osiris"]["source"], data["osiris"]["version"]), (osiris.BUNDLED_SOURCE, "0.4.0"))
         self.assertRegex(data["osiris"]["commit"], r"^[0-9a-f]{40}$")
         shipped = json.loads((SDK / "plugins" / "osiris" / "package.json").read_text(encoding="utf-8"))["version"]
         self.assertEqual(shipped, data["osiris"]["version"])
@@ -267,12 +267,12 @@ class SetupTests(Fake):
     def test_published_fresh_install_records_state(self):
         compat = self.compat(published=True)
         target = compat["osiris"]["source"]
-        self.install_result(default={"source": target, "version": "0.3.2"})
+        self.install_result(default={"source": target, "version": "0.4.0"})
         self.set_plugins()
         self.assertEqual(self.call(osiris.setup, yes=True, compat=compat), 0)
         self.assertEqual(self.installs(), [["plugin", "install", target, "--yes"]])
         self.assertEqual(state.load(self.state_file)["plugin"],
-                         {"id": "tool-observer", "source": target, "version": "0.3.2", "previous_source": None})
+                         {"id": "tool-observer", "source": target, "version": "0.4.0", "previous_source": None})
 
     def test_commit_replaces_the_tag(self):
         compat = self.compat(published=True, commit="abc123")
@@ -294,7 +294,7 @@ class SetupTests(Fake):
 
     def test_already_on_target(self):
         compat = self.compat(published=True)
-        self.set_plugins(entry(compat["osiris"]["source"], "0.3.2"))
+        self.set_plugins(entry(compat["osiris"]["source"], "0.4.0"))
         self.assertEqual(self.call(osiris.setup, yes=True, compat=compat), 0)
         self.assertIn("up to date", self.output())
         self.assertEqual(self.installs(), [])
@@ -407,14 +407,14 @@ class UpdateTests(Fake):
             self.update(bb=None, which=lambda name: None)
 
     def test_version_needs_publication_and_prints_off_pin(self):
-        self.assertEqual(self.update(version="0.4.0"), 4)
+        self.assertEqual(self.update(version="0.5.0"), 4)
         self.assertEqual(self.installs(), [])
         compat = self.compat(published=True)
-        target = "git:https://github.com/example/bb-plugin-osiris@v0.4.0"
-        self.install_result(default={"source": target, "version": "0.4.0"})
+        target = "git:https://github.com/example/bb-plugin-osiris@v0.5.0"
+        self.install_result(default={"source": target, "version": "0.5.0"})
         self.set_plugins()
-        self.assertEqual(self.update(version="0.4.0", yes=True, compat=compat), 0)
-        self.assertIn("off pin: compat.json pins 0.3.2", self.output())
+        self.assertEqual(self.update(version="0.5.0", yes=True, compat=compat), 0)
+        self.assertIn("off pin: compat.json pins 0.4.0", self.output())
         self.assertEqual(self.installs(), [["plugin", "install", target, "--yes"]])
 
     def test_no_flags_respects_dev_channel(self):
@@ -575,12 +575,12 @@ class ReleaseTests(Fake):
 @winskip.posix_only('the fake bb is a #! script; trusted_bin refuses scripts on Windows by design')
 class BundledTests(Fake):
     """The bundled channel: a fake release root (manifest + plugin files), the fake bb, a private prefix. Nothing real is touched."""
-    VERSION = "0.3.2"
+    VERSION = "0.4.0"
 
     def setUp(self):
         super().setUp()
         self.release = self.root / "prefix" / "share" / "bff" / "releases" / "0.2.1-0123456789ab"
-        self.bundle = {"package.json": '{"version": "0.3.2"}', "server.ts": "export default {};\n",
+        self.bundle = {"package.json": '{"version": "0.4.0"}', "server.ts": "export default {};\n",
                        "node_modules/@xterm/xterm/package.json": '{"name": "@xterm/xterm"}', "bin/osiris-tui.mjs": "// tui\n"}
         for name, text in self.bundle.items():
             path = self.release / "plugins" / "osiris" / name
@@ -724,7 +724,7 @@ class BundledTests(Fake):
         code = self.call(osiris.update, version="0.9.9", yes=True, compat=self.pin(), root=self.release)
         self.assertEqual(code, 1)
         self.assertEqual(self.installs(), [])
-        self.assertIn("bundles Osiris 0.3.2 only", self.output())
+        self.assertIn("bundles Osiris 0.4.0 only", self.output())
 
     def test_cli_setup_dry_run_with_the_shipped_pin_points_at_the_stable_copy(self):
         self.set_plugins()

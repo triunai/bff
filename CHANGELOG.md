@@ -6,11 +6,32 @@ Versioning policy: [Semantic Versioning](https://semver.org/). While BFF is 0.x,
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+Bundled Osiris is now 0.4.0 (5cbb29a, stage stable.3).
+
+### Added
+- `bff gates scan | status | ci | mark | wire`: scan the gates a repo declares (lefthook, GitHub workflows, harness.json, `.bff.json`), record gate runs, snapshot GitHub Actions through `gh`, and print lefthook lines that record runs. Files live under the repo's git directory. `mark` never lets a recording failure change the exit of the hook it wraps (the wired line also keeps the hook's own exit code); `wire` only prints.
+- `bff status [--repo P]... [--all] [--json]`: one cross-repo status that works without BB. It runs the bundled Osiris `loop --once --json` per repo and falls back to a gates-only entry when node, the plugin or the app is missing.
+- `bff osiris procs [--json]`: a read-only list of your own dev servers and test hosts with a stop / check / keep verdict. It never kills or signals anything.
+- Bundled Osiris 0.4.0: a LOOP tab in `bff osiris factory` (key `l`: the loop summary plus one row per gate, read only while the tab is open), the Factory loop (ten tiles, gates line, next steps) as a BB panel and as `osiris-tui loop --once`, a Processes panel, a bounded gates reader (cached 10 s per repo), Agent Glass detection as counts only, and the Blast fix.
+
+### Known limits
+- Not run live in BB: the Factory loop and Processes panels. Not run against a real lefthook or live GitHub: `bff gates`.
+- The LOOP tab was checked with fixtures and golden frames only; no interactive terminal session was run. At 80x24 the LOG shows one line less, because the key legend now wraps by one row.
+- Factory loop feeds now read live: work, fleet, herdr panes, worktrees, drift, health, files and Agent Glass counts. Feeds shown as "not connected", never zero: leases, the testing station (no gate wired), and any feed whose input file is missing (no `ci.json`, no gates manifest, no `.beads` directory, no incidents ledger, no spine index). Incidents and spine threads are read when their files exist. `bff status` shows "not scanned" instead of zero counts when a repo has no gates manifest. Fleet can miss the 2 s deadline on a cold start. The worktree safe-to-prune count does not protect the installed plugin directory, so it can be one too high, and a worktree with a live pane and an old commit counts as dirty or stale, not active. The Processes view has no lane join, so it never offers a "stop" verdict. `bff status --all` runs repos one after another (up to 60, 30 s each) with no progress output. If `release.py --publish` creates the release first, the CI draft job skips, so the CI-built `install.sh`, `install.ps1` and `compat.json` are not attached to that release. Loop feed caches in the Osiris server are not size-capped per repo.
+
 ### Fixed
 - Windows: Herdr is no longer treated as unavailable on Windows. It has a Windows build (installed to `%LOCALAPPDATA%\Programs\Herdr\bin`), so `bff osiris setup` detects it and shows its version, `bff doctor` gives a real install instruction (the installer at `https://herdr.dev/install.ps1`) instead of "no Windows build", and `bff start` launches it in a Windows Terminal tab (or a cmd window). That folder is now in the fixed directory lists in `trusted_bin.py` and `osiris_tui.py`.
+- Bundled Osiris: private tracker ids and a private folder path are gone from comments in `scripts/safety-scan.mjs` (comments only), so the public export gate no longer flags them. The one remaining hit is the copyright holder name in `LICENSE`.
 - The release version rewrite now moves each rewritten file's mtime into a later whole second, so a same-size `0.3.1` -> `0.3.2` rewrite can no longer leave a stale `.pyc` that every test (and every interpreter it spawns) trusts. This covers timestamp-based bytecode (Python's default); `unchecked-hash` pycs ignore source changes by design and are not covered. The new mtime is verified after it is set and advanced if the filesystem rounds it back (FAT), failing loudly if it cannot move.
 - The Windows CI jobs now have timeouts (the unit step 15 minutes), so a hung run fails fast.
+- CI: `ubuntu-latest` moved to Ubuntu 26.04, which has no Python 3.9 build in `actions/setup-python`, so the 3.9 Linux leg now runs on `ubuntu-24.04` (in `tests.yml` and `release.yml`); 3.12 stays on the newest image. The no-`gh` installer test now checks links with `os.path.lexists`, so dangling links in `/usr/bin` no longer break it.
 - Windows: Node and BB installed through nvm-windows are now found. nvm-windows keeps its versions in `%LOCALAPPDATA%\nvm\v*` and links the active one at `C:\nvm4w\nodejs` (`NVM_SYMLINK`); the version folders were not searched, so `bff osiris setup` reported Node and BB as missing and the version probes were refused under the default policy. The version folders are now in the fixed directory lists in `trusted_bin.py` and `osiris_tui.py`. The `C:\nvm4w\nodejs` link itself is deliberately not listed: it sits under `C:\`, where any signed-in user can create or replace folders by default.
+- One Blast worker cap: the dispatch dialog no longer shows the 6-worker team cap beside the 9-worker blast count.
+- The Gate blast only takes built beads (status in progress); open beads that carry a review label are no longer blasted. Pinned by `tests/osiris/blast-gate.test.ts`.
+- `scripts/privacy_gate.py` now exits 0 on this repository: the recorded home path in `evidence/doctor-fix-2026-10-05.md` is redacted, so the release `privacy` job no longer blocks the tag build. The D4 history rewrite is still pending (out of scope here); the old path remains in git history.
+- The release workflow's draft job now skips creating a draft when `scripts/release.py --publish` has already created the release for the tag, instead of failing on the duplicate.
 
 ## [0.3.2] - 2026-10-12
 

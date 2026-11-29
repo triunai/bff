@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "_doc": "Every gate tool/check.dart runs, each blocking, advisory (needs advisory_until YYYY-MM-DD and reason) or off (needs reason). main-push-guard and beads-no-data are locked blocking. CI reads the stricter of this file at the merge-base with origin/main and the branch. See tool/harness.dart and docs/architecture/2026-11-23-wishes-adoption-plan.md section 5. Lowering a gate also edits test/tool/harness_config_test.dart.",
+  "gates": {
+    "main-push-guard": { "mode": "blocking" },
+    "format": { "mode": "blocking" },
+    "analyze": { "mode": "blocking" },
+    "architecture": { "mode": "blocking" },
+    "state-ratchet": { "mode": "blocking" },
+    "baseline-shrink": { "mode": "blocking" },
+    "native-hooks": { "mode": "blocking" },
+    "phone-doctor": { "mode": "blocking" },
+    "ios-build": { "mode": "blocking" },
+    "android-build": { "mode": "blocking" },
+    "web-build": { "mode": "blocking" },
+    "g1-commit-msg": { "mode": "blocking" },
+    "g2-test-integrity": { "mode": "blocking" },
+    "em-dash": { "mode": "blocking" },
+    "tests": { "mode": "blocking" },
+    "beads-hooks-path": { "mode": "blocking" },
+    "beads-no-data": { "mode": "blocking" },
+    "beads-no-remote": { "mode": "blocking" },
+    "agentglass": {
+      "mode": "off",
+      "reason": "agentglass is opt-in: its hooks in .claude/settings.json are no-ops unless UNIKU_AGENTGLASS=1 (docs/runbooks/agentglass.md). On, this gate only verifies each hook keeps its UNIKU_AGENTGLASS guard and ends in || exit 0."
+    }
+  }
+}

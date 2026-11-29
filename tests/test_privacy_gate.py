@@ -161,17 +161,11 @@ class ArchiveTests(GateFixture):
 
 
 class ThisRepositoryTests(unittest.TestCase):
-    def test_only_the_known_recorded_command_is_flagged(self):
+    def test_this_repository_is_clean(self):
         result = run_gate(str(SDK))
-        found = hits(result)
-        known = {("evidence/doctor-fix-2026-10-05.md", 29, "home-path-posix")}
-        if not found:
-            self.fail("The privacy gate is now clean: the known debt (a recorded home path in the doctor-fix "
-                      "evidence, decision D4) is gone. Change this expectation to assert a clean repository "
-                      "(exit 0) and make the CI privacy job blocking.")
-        self.assertEqual(found, known, "The gate found hits beyond the known recorded-debt line.")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("privacy gate: 1 hit(s) in 1 file(s)", result.stdout)
+        self.assertEqual(hits(result), set(), "The privacy gate found a hit in this repository.")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("privacy gate: clean", result.stdout)
 
 
 if __name__ == "__main__":

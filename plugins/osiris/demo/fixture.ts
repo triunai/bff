@@ -249,3 +249,74 @@ export function demoIncidents(now: number): LedgerRead {
 export function demoWorktreeStats(): { staged: GitFileStat[]; unstaged: GitFileStat[] } {
   return { staged: [{ path: "src/export/Pipeline.tsx", additions: 12, deletions: 3, binary: false }], unstaged: [{ path: "src/export/EmptyState.tsx", additions: 8, deletions: 0, binary: false }, { path: "README.md", additions: 2, deletions: 1, binary: false }] };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 0.4.0 contract fixtures: the Factory loop, the gates view and the process list. SYNTHETIC ONLY (the demo/gate.ts rule): no real process, repo,
+// commit or file is read. Every answer parses with its zod schema in work/loop-contract.ts (work/__tests__/loop-contract.test.ts pins it).
+// ---------------------------------------------------------------------------------------------------------------------------------
+import { STAGES, type CiView, type GateView, type GatesSnapshot, type LoopSnapshot, type ProcessSnapshot, type Signal, type SignalSource, type SignalState, type StageCard } from "../work/loop-contract.ts";
+
+const gv = (g: Partial<GateView> & Pick<GateView, "id" | "name" | "hook" | "source" | "mode" | "stage" | "state">, now: number, ago: number | null, extra: { bead?: string | null; durationMs?: number; exit?: number } = {}): GateView => {
+  const lastRun = ago === null ? null : { at: now - ago, durationMs: extra.durationMs ?? 4000, exit: extra.exit ?? (g.state === "fail" ? 1 : 0), sha: DEMO_HEAD, branch: DEMO_BRANCH, worktree: DEMO_REPO, bead: extra.bead ?? null };
+  const recent = ago === null ? [] : [{ at: now - ago - 2 * HOUR, state: "pass" as const }, { at: now - ago - HOUR, state: "pass" as const }, { at: now - ago, state: g.state }];
+  return { wired: true, expired: false, stale: false, lastRun, recent, ...g };
+};
+
+/** What `gatesSnapshot` answers in demo mode: a mix of passing, failing, running, advisory-expired and not-wired gates, including a bead link on one run. */
+export function demoGates(now: number): GatesSnapshot {
+  const ci: CiView = { state: "ok", reason: null, fetchedAt: now - 5 * MIN, defaultBranch: "main", stale: false, runs: [
+    { id: 910001, workflow: "tests", branch: "main", sha: DEMO_HEAD, event: "push", status: "fail", createdAt: now - 40 * MIN, updatedAt: now - 30 * MIN,
+      jobs: [{ name: "build", status: "pass", startedAt: now - 40 * MIN, completedAt: now - 36 * MIN }, { name: "test (ubuntu-latest)", status: "fail", startedAt: now - 36 * MIN, completedAt: now - 30 * MIN }, { name: "test (windows-latest)", status: "cancelled", startedAt: now - 36 * MIN, completedAt: now - 31 * MIN }] },
+    { id: 910002, workflow: "release", branch: "main", sha: DEMO_HEAD, event: "workflow_dispatch", status: "running", createdAt: now - 2 * MIN, updatedAt: now - MIN, jobs: [{ name: "privacy", status: "running", startedAt: now - 2 * MIN, completedAt: null }] },
+  ] };
+  const gates: GateView[] = [
+    gv({ id: "lefthook:pre-commit:format-check", name: "format-check", hook: "pre-commit", source: "lefthook", mode: "blocking", stage: "harness", state: "pass" }, now, 9 * MIN, { bead: "demo-3" }),
+    gv({ id: "lefthook:pre-commit:secrets-scan", name: "secrets-scan", hook: "pre-commit", source: "lefthook", mode: "blocking", stage: "harness", state: "pass" }, now, 9 * MIN),
+    gv({ id: "lefthook:commit-msg:message-lint", name: "message-lint", hook: "commit-msg", source: "lefthook", mode: "blocking", stage: "harness", state: "pass" }, now, 9 * MIN),
+    gv({ id: "lefthook:pre-push:unit-tests", name: "unit-tests", hook: "pre-push", source: "lefthook", mode: "blocking", stage: "testing", state: "fail" }, now, 25 * MIN, { bead: "demo-7", durationMs: 90_000 }),
+    gv({ id: "lefthook:pre-push:typecheck", name: "typecheck", hook: "pre-push", source: "lefthook", mode: "blocking", stage: "testing", state: "pass" }, now, 25 * MIN, { durationMs: 21_000 }),
+    gv({ id: "lefthook:pre-push:codex-gate", name: "codex-gate", hook: "pre-push", source: "lefthook", mode: "advisory", stage: "review", state: "not-wired", wired: false }, now, null),
+    gv({ id: "harness-json:seam-review", name: "seam-review", hook: "harness", source: "harness-json", mode: "advisory", stage: "review", state: "pass", expired: true }, now, 3 * DAY),
+    gv({ id: "bff-check:lint", name: "lint", hook: "bff-check", source: "bff-check", mode: "blocking", stage: "testing", state: "pass" }, now, 12 * MIN, { durationMs: 2500 }),
+    gv({ id: "ci:ci.yml:test", name: "test", hook: "ci:ci.yml", source: "ci", mode: "blocking", stage: "testing", state: "fail" }, now, 30 * MIN),
+    gv({ id: "ci:ci.yml:build", name: "build", hook: "ci:ci.yml", source: "ci", mode: "blocking", stage: "testing", state: "pass" }, now, 36 * MIN),
+    gv({ id: "ci:release.yml:privacy", name: "privacy", hook: "ci:release.yml", source: "ci", mode: "manual", stage: "ship", state: "running" }, now, MIN),
+  ];
+  return { v: 1, state: "ok", hint: null, manifestAt: now - 20 * MIN, ciAt: ci.fetchedAt, gates, ci, malformed: 0 };
+}
+
+/** What `factoryLoop` answers in demo mode: all ten tiles, each with an honest mix of ok / warn / fail / running / not-connected. */
+export function demoLoop(now: number): LoopSnapshot {
+  const g = demoGates(now);
+  const sg = (id: string, label: string, value: string, state: SignalState, source: SignalSource, at: number | null = now): Signal => ({ id, label, value, state, source, at });
+  const sig: Record<string, Signal[]> = {
+    inputs: [sg("ci-red", "CI on main", "red: tests", "fail", "ci"), sg("incidents", "Open incidents", "1 open", "warn", "spine"), sg("new-beads", "Beads in the last 24 h", "4 new", "ok", "beads")],
+    todo: [sg("queue", "Ready / waiting / blocked", "5 ready, 2 waiting, 1 blocked", "ok", "beads"), sg("decisions", "Decisions waiting on you", "2 waiting", "warn", "beads"), sg("threads", "Open spine threads", "3 open", "ok", "spine")],
+    orchestration: [sg("lanes", "Lanes live / idle", "3 live, 2 idle", "running", "fleet"), sg("panes", "Herdr panes", "4 panes (2 claude, 1 codex, 1 other)", "ok", "fleet"), sg("orphans", "Claims with no pane", "1 orphan claim", "warn", "beads")],
+    harness: [sg("files", "Instruction files", "4 of 5 present", "warn", "files"), sg("gates", "Gates wired", "8 of 11 wired, 1 advisory expired", "warn", "gates"), sg("agentglass", "Agent Glass", "paired, not ingested", "ok", "agentglass")],
+    sandbox: [sg("worktrees", "Worktrees active / dirty / stale", "6 active, 2 dirty, 1 stale", "warn", "git"), sg("closed-dirty", "Dirty worktree of a closed bead", "none", "ok", "beads"), sg("leases", "Scope leases", "not connected", "not-connected", "files", null)],
+    model: [sg("models", "Live lanes by model", "2 on demo-opus, 1 on demo-sonnet", "ok", "fleet"), sg("cost", "Cost today", "$12.40", "ok", "fleet")],
+    testing: [sg("unit-tests", "unit-tests", "fail 25 m ago", "fail", "gates"), sg("typecheck", "typecheck", "pass 25 m ago", "ok", "gates"), sg("lint", "lint", "pass 12 m ago", "ok", "gates")],
+    review: [sg("gate-station", "Held at the Gate", "2 beads held, 1 under review", "warn", "beads"), sg("codex-gate", "codex-gate", "not wired", "unknown", "gates", null)],
+    ship: [sg("unpushed", "Unpushed commits", "2 on main", "warn", "git"), sg("ci", "Latest CI per workflow", "tests red, release running", "fail", "ci"), sg("landed", "Landed today", "3 beads", "ok", "beads")],
+    hygiene: [sg("prunable", "Prunable worktrees", "1 safe to prune", "warn", "git"), sg("hot-state", "docs/hot-state.md", "updated 2 h ago", "ok", "files"), sg("drift", "Drift findings", "none", "ok", "beads")],
+  };
+  const NEXT: Record<string, string | null> = { inputs: "Run `bff gates ci`", todo: null, orchestration: "1 claim has no pane: check the lane", harness: "Run `bff gates wire --print`", sandbox: "2 worktrees are dirty: commit or stash", model: null, testing: "unit-tests failed: open the run", review: "2 beads held at the Gate: review them", ship: "Push 2 commits on main", hygiene: "1 worktree is safe to prune: `bff osiris prune`" };
+  const rank: Record<SignalState, number> = { fail: 5, running: 4, warn: 3, ok: 2, unknown: 1, "not-connected": 0 };
+  const stages: StageCard[] = STAGES.map(s => ({ id: s.id, n: s.n, title: s.title, signals: sig[s.id], state: sig[s.id].reduce<SignalState>((w, x) => (rank[x.state] > rank[w] ? x.state : w), "not-connected"), next: NEXT[s.id] }));
+  return { v: 1, repo: DEMO_REPO, at: now, stages, gates: { state: "ok", total: g.gates.length, wired: g.gates.filter(x => x.wired).length, pass: g.gates.filter(x => x.state === "pass").length, fail: g.gates.filter(x => x.state === "fail").length, running: g.gates.filter(x => x.state === "running").length, notWired: g.gates.filter(x => !x.wired).length, advisoryExpired: g.gates.filter(x => x.expired).length },
+    pairs: { agentGlass: { state: "hooks-only", hooks: { files: 2, commands: 4, guarded: 2 }, app: false, url: null } },
+    coverage: { feeds: [{ id: "work", state: "ok", ms: 41 }, { id: "fleet", state: "ok", ms: 63 }, { id: "gates", state: "ok", ms: 4 }, { id: "agentglass", state: "ok", ms: 2 }, { id: "worktrees", state: "ok", ms: 118 }] } };
+}
+
+/** What `processSnapshot` answers in demo mode: invented processes only, never the real process table. */
+export function demoProcesses(now: number): ProcessSnapshot {
+  const row = (r: Omit<ProcessSnapshot["rows"][number], "stopCommand">) => ({ ...r, stopCommand: `kill ${r.pid}` });
+  return { v: 1, state: "ok", at: now, hidden: { notYours: 14, protected: 6 }, note: "Demo capture: synthetic processes. Recommend only: nothing here can stop a process.", rows: [
+    row({ pid: 41001, name: "node (demo vite)", kind: "dev-server", cpu: 1.2, rssMb: 310, ageSec: 5 * 3600, ports: [5173], worktree: `${DEMO_REPO}-lane-a`, lane: "lane-a", verdict: "keep", reasons: ["in-use"] }),
+    row({ pid: 41002, name: "node (demo vite)", kind: "dev-server", cpu: 0.1, rssMb: 280, ageSec: 31 * 3600, ports: [5174], worktree: `${DEMO_REPO}-lane-gone`, lane: null, verdict: "stop", reasons: ["worktree-gone", "stale-no-lane"] }),
+    row({ pid: 41003, name: "testhost (demo)", kind: "test-host", cpu: 63.5, rssMb: 540, ageSec: 3 * 3600, ports: [], worktree: `${DEMO_REPO}-lane-b`, lane: "lane-b", verdict: "check", reasons: ["cpu-high"] }),
+    row({ pid: 41004, name: "python (demo server)", kind: "dev-server", cpu: 0.0, rssMb: 90, ageSec: 2 * 3600, ports: [8000], worktree: null, lane: null, verdict: "check", reasons: ["port-unknown-owner"] }),
+    row({ pid: 41005, name: "colima (demo)", kind: "container", cpu: 2.0, rssMb: 2048, ageSec: 3 * 24 * 3600, ports: [], worktree: null, lane: null, verdict: "keep", reasons: ["protected"] }),
+  ] };
+}

@@ -1,0 +1,332 @@
+name: CI
+
+# RETIRED 2026-10-11 (owner decision: "i cant get showroom ci cuz its expensive lol,
+# im not paying money for this"). The last 40 runs on main failed with "The job was
+# not started because recent account payments have failed or your spending limit
+# needs to be increased", so this workflow only ever produced red X's. Triggers are
+# now workflow_dispatch ONLY; the jobs are kept intact so it can be re-enabled by
+# restoring the push / pull_request triggers once billing is sorted.
+# What guards a push now: lefthook pre-push (typecheck, lint:hooks, typecheck:strict,
+# check:rpc, check:grants). What guards a deploy: Render runs `npm run verify:deploy`
+# (typecheck + lint:hooks + typecheck:strict + full vitest) before every build.
+
+# TypeScript and React hook-order checks are deployment gates in render.yaml.
+# CI reports the same contracts; branch protection should require them for PRs.
+# Broad lint/format/dependency debt remains advisory until its baseline is clean.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Install (cached)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - name: Upload node_modules for reuse
+        # continue-on-error: uploading ~all of node_modules per run is what
+        # exhausted the repo's Actions artifact quota on 2026-07-31 and turned
+        # every push red with zero code defects. Quota exhaustion must degrade
+        # (consumers fall back to their own npm ci), not fail the pipeline.
+        # Real fix queued: swap this artifact pattern for actions/cache.
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: node_modules
+          path: node_modules/
+          retention-days: 1
+          if-no-files-found: error
+
+  lint:
+    name: React Hook Order
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run lint:hooks
+
+  lint-full:
+    name: ESLint (full, advisory)
+    needs: install
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run lint
+
+  format:
+    name: Prettier (drift check)
+    needs: install
+    runs-on: ubuntu-latest
+    continue-on-error: true # observe-only — legacy files drift heals via lint-staged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run format:check
+
+  typecheck:
+    name: TypeScript (loose, base config)
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run typecheck
+
+  typecheck-strict:
+    name: TypeScript (strict allowlist)
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run typecheck:strict
+
+  build:
+    name: Vite build
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - name: Build
+        # VITE_ env vars are inlined into bundle at build time. They are
+        # public-by-design (the publishable Supabase key ships in the JS).
+        # Storing them as GH secrets is hygiene, not security — drop them in
+        # GitHub → Settings → Secrets and variables → Actions.
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY }}
+      - name: Report bundle sizes
+        run: |
+          echo "## Bundle sizes" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          du -sh dist/assets/*.js dist/assets/*.css 2>/dev/null | sort -h >> $GITHUB_STEP_SUMMARY || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+
+  test:
+    name: Vitest (unit)
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - name: Run tests
+        run: npm test
+      - name: Coverage report (advisory until first threshold lands)
+        # Coverage thresholds are currently unset in vitest.config.ts. When you
+        # set a floor, drop `continue-on-error` to make falling-below-floor fail
+        # the build. Ratchet up — never set a number you can't immediately hit.
+        run: npm run test:coverage
+        continue-on-error: true
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 7
+
+  rpc-contract:
+    name: RPC Contract Drift
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run check:rpc
+
+  sql-parse:
+    # BLOCKING (fold-2 H12). A migration or pin that does not parse is not a
+    # migration or a pin — and this repo has shipped both: test_097 carried
+    # psql `\set` meta-commands that made it unparseable by anything but psql,
+    # and it sat that way while the catalog recorded it as executed and
+    # passing. The parser is the cheapest possible check that a .sql file is
+    # what it claims to be, so it gates like the typechecks do rather than
+    # sitting in the advisory tier.
+    name: SQL Parse (migrations, rollbacks, pins)
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run lint:sql
+
+  grant-hygiene:
+    name: Grant Hygiene (SEC-3)
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run check:grants
+
+  secrets-scan:
+    name: Gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The action's own report-artifact upload crashed on the exhausted
+          # artifact quota AFTER the scan passed ("no leaks found"), failing
+          # the job for a storage reason. The scan result is the job's point;
+          # skip the artifact.
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+
+  deps-audit:
+    name: npm audit (high+)
+    needs: install
+    runs-on: ubuntu-latest
+    continue-on-error: true # advisory — keep main green when transitive vulns appear
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - run: npm audit --audit-level=high
+
+  sast-semgrep:
+    name: Semgrep SAST
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Semgrep
+        run: pip install semgrep
+      - name: Custom domain rules — ERROR severity (blocking)
+        # ERROR-level rules (XSS, RPC-bypass) gate the merge. --error sets exit 1.
+        run: semgrep scan --config .semgrep/rules.yml --severity ERROR --error
+      - name: Custom domain rules — WARNING/INFO (advisory)
+        run: semgrep scan --config .semgrep/rules.yml --severity WARNING --severity INFO
+        continue-on-error: true
+      - name: Registry rulesets — OWASP / React / TS (advisory)
+        # Layered on top of the custom rules. High recall, some noise — advisory
+        # until you've triaged the baseline. Equivalent to SonarQube's full
+        # quality profile vs. your hand-authored rules.
+        run: >-
+          semgrep scan
+          --config p/typescript
+          --config p/react
+          --config p/owasp-top-ten
+          --config p/javascript
+        continue-on-error: true
+
+  summary:
+    name: CI Summary
+    needs: [lint, lint-full, format, typecheck, typecheck-strict, build, test, rpc-contract, grant-hygiene, sql-parse, sast-semgrep, secrets-scan, deps-audit]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Aggregate
+        run: |
+          echo "## CI Result Matrix" >> $GITHUB_STEP_SUMMARY
+          echo "| Job | Result |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| React hook order | ${{ needs.lint.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Full lint | ${{ needs.lint-full.result }} (advisory) |" >> $GITHUB_STEP_SUMMARY
+          echo "| Format | ${{ needs.format.result }} (advisory) |" >> $GITHUB_STEP_SUMMARY
+          echo "| Typecheck (loose) | ${{ needs.typecheck.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Typecheck (strict) | ${{ needs.typecheck-strict.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Build | ${{ needs.build.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Vitest (unit) | ${{ needs.test.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| RPC contract | ${{ needs.rpc-contract.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Grant hygiene | ${{ needs.grant-hygiene.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| SQL parse | ${{ needs.sql-parse.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Semgrep SAST | ${{ needs.sast-semgrep.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Secrets scan | ${{ needs.secrets-scan.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Deps audit | ${{ needs.deps-audit.result }} (advisory) |" >> $GITHUB_STEP_SUMMARY
+
+      # ⚠ THE AGGREGATE MUST FAIL, NOT JUST NARRATE (fold-4). `if: always()`
+      # makes this job run after failures — and with only `echo` steps it then
+      # SUCCEEDED, so a green "CI Summary" sat on top of a red matrix. Anyone
+      # using it as the required check was reading a status that could not say
+      # no. Blocking jobs are listed explicitly; the advisory ones
+      # (lint-full, format, deps-audit) are deliberately absent.
+      - name: Fail when a blocking job failed
+        # ⚠ "skipped" IS A FAILURE HERE (fold-5 HIGH-2). Every blocking job
+        # `needs: install`, so if INSTALL fails they are all SKIPPED, not
+        # failed — and a list of just failure/cancelled passed green having run
+        # nothing at all. That is the worst possible green: the cascade that
+        # breaks everything is the one the gate could not see.
+        if: >-
+          contains(fromJSON('["failure","cancelled","skipped"]'), needs.lint.result) ||
+          contains(fromJSON('["failure","cancelled","skipped"]'), needs.typecheck.result) ||
+          contains(fromJSON('["failure","cancelled","skipped"]'), needs.typecheck-strict.result) ||
+          contains(fromJSON('["failure","cancelled","skipped"]'), needs.build.result) ||
+          contains(fromJSON('["failure","cancelled","skipped"]'), needs.test.result) ||
+          contains(fromJSON('["failure","cancelled","skipped"]'), needs.rpc-contract.result) ||
+          contains(fromJSON('["failure","cancelled","skipped"]'), needs.grant-hygiene.result) ||
+          contains(fromJSON('["failure","cancelled","skipped"]'), needs.sql-parse.result) ||
+          contains(fromJSON('["failure","cancelled","skipped"]'), needs.secrets-scan.result) ||
+          contains(fromJSON('["failure","cancelled","skipped"]'), needs.sast-semgrep.result)
+        run: |
+          echo "::error::A blocking CI job failed or was cancelled — see the matrix above."
+          exit 1

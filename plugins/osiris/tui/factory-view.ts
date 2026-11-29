@@ -20,6 +20,9 @@ import { C, SEL_BG, headerLine, keyRows, mu, selectRow, statusLine, type KeyItem
 import { barText, ageText, clockText, cat, clipLine, isCh, isDown, isUp, padLine, S, segHit, shiftHits, trimEnd, withStyle, type Frame, type Hit, type Size, type Key, type Line, type MouseAct, type Reduced, type Style } from "./term.ts";
 import { workstreamTone } from "../work/workstream-hue.ts";
 import { tabCreateArgv, cleanTitle } from "../work/herdr-dispatch/plan.ts";
+import { loopLines } from "../work/factory-loop-text.ts";
+import type { GateView, GatesSnapshot, LoopSnapshot } from "../work/loop-contract.ts";
+import { termSafe } from "./sanitize.ts";
 
 /** The scene the Floor would draw for `snap` at `now` (live, no selection, no journal: the TUI keeps no history between runs). */
 export function sceneForSnapshot(snap: WorkSurfaceSnapshot, now: number, maps: TelemetryMaps | null = null): FactoryScene {
@@ -38,11 +41,11 @@ export type PanelId = "stations" | "fleet" | "needs" | "log";
 export const PANELS: readonly PanelId[] = ["stations", "fleet", "needs", "log"];
 export type Filter = "all" | "active" | "attention";
 const FILTERS: readonly Filter[] = ["all", "active", "attention"];
-export type FactoryUi = { focus: PanelId; sel: Record<PanelId, number>; filter: Filter; zoom: boolean; help: boolean; note: string[]; /** the "+N idle" fleet row is expanded */ idleOpen: boolean; tab: LowerTab; /** the embedded worktrees view's own state */ wt: WtUi };
-export const initialUi = (): FactoryUi => ({ focus: "fleet", sel: { stations: 0, fleet: 0, needs: 0, log: 0 }, filter: "all", zoom: false, help: false, note: [], idleOpen: false, tab: "fleet", wt: initialWtUi() });
+export type FactoryUi = { focus: PanelId; sel: Record<PanelId, number>; filter: Filter; zoom: boolean; help: boolean; note: string[]; /** the "+N idle" fleet row is expanded */ idleOpen: boolean; tab: LowerTab; /** the embedded worktrees view's own state */ wt: WtUi; /** the LOOP tab's gate selection (j/k) */ lp: { sel: number } };
+export const initialUi = (): FactoryUi => ({ focus: "fleet", sel: { stations: 0, fleet: 0, needs: 0, log: 0 }, filter: "all", zoom: false, help: false, note: [], idleOpen: false, tab: "fleet", wt: initialWtUi(), lp: { sel: 0 } });
 
 /** `maps` = telemetryMaps(WorkTelemetry): the same costs / critical path / live transcripts the web Floor is given (null = not connected). */
-export type FactoryData = { snap: WorkSurfaceSnapshot; fleet: FleetSnapshot | null; now: number; maps?: TelemetryMaps | null; error?: string; /** the worktrees view for the Worktrees tab (the app loads it only while that tab is open) */ wt?: WtView | null };
+export type FactoryData = { snap: WorkSurfaceSnapshot; fleet: FleetSnapshot | null; now: number; maps?: TelemetryMaps | null; error?: string; /** the worktrees view for the Worktrees tab (the app loads it only while that tab is open) */ wt?: WtView | null; /** the LOOP tab's data (the app reads it only while that tab is open) */ loop?: LoopView | null };
 type Cell = { tok: FloorToken; chip: { text: string; c: number } | null; barF: number | null; ageMs: number | null };
 type FleetV = { key: string; state: FleetLane["state"]; label: string; chip: { text: string; c: number }; role: string; bead: string; activity: string; cost: string; beadId: string | null;
   /** nesting under a spawning lane that is itself in the list (0 = top level) */ depth: number; /** the "+N idle" summary row, not an agent */ summary?: number; parentKey: string | null };
@@ -56,6 +59,8 @@ export type FactoryModel = {
   budget?: Budget;
   /** the Worktrees tab's data and the size it is drawn at (columns, and rows INCLUDING its dropped header and key rows), set by fitFactory */
   wt?: WtView | null; lower?: { cols: number; rows: number };
+  /** the LOOP tab's data, from FactoryData */
+  loop?: LoopView | null;
 };
 export type Budget = { stations: number; fleet: number; needs: number; log: number };
 
@@ -74,7 +79,9 @@ const BUILD_BAR_MS = 3600_000; // the bar is AGE against 1h (no bead carries a c
 const STATION_ROWS = 6;
 
 /** The lower region is a tab: the fleet, or the SAME worktrees view the standalone app draws. */
-export type LowerTab = "fleet" | "worktrees";
+export type LowerTab = "fleet" | "worktrees" | "loop";
+/** The LOOP tab's data: the loop snapshot (stages, gate counts) and the gate list j/k scroll. `error` when the read failed. */
+export type LoopView = { snap: LoopSnapshot | null; gates: GatesSnapshot | null; error?: string };
 /** ONE render function for the worktrees view: the standalone app and the Factory's Worktrees tab both call exactly this (pinned by identity). */
 export const WORKTREES_RENDER = layoutWorktrees;
 /** Rows the Worktrees tab asks for (its own header and key rows are not drawn here, so a 12-row view shows in 10), and the least it will be given. */
@@ -138,7 +145,7 @@ export function factoryModel(d: FactoryData, filter: Filter = "all", idleOpen = 
   return {
     repo: d.snap.repo.split("/").pop() ?? d.snap.repo, now: d.now, live: fl?.summary.live ?? [...scene.liveAt.values()].reduce((a, b) => a + b, 0), idle: fl?.summary.idle ?? 0,
     needsYou: (fl?.summary.needsYou ?? 0) + decisionsWaiting(d.snap, d.now).length, burn: fl?.summary.burnUsdPerHour ?? null, error: d.error,
-    stations, flat: stations.flatMap(s => s.cells), fleet, needs, log, wt: d.wt ?? null,
+    stations, flat: stations.flatMap(s => s.cells), fleet, needs, log, wt: d.wt ?? null, loop: d.loop ?? null,
   };
 }
 
@@ -201,7 +208,7 @@ export function allocate(nat: readonly number[], total: number, min: readonly nu
 const keyItems = (ui: FactoryUi): KeyItem[] => [
   { k: "tab", label: "panels", key: "tab" }, { k: "j/k", label: "move", key: null }, { k: "enter", label: "open in Osiris", key: "enter" }, { k: "d", label: "dispatch…", key: { ch: "d" } },
   { k: "f", label: `filter${ui.filter === "all" ? "" : `:${ui.filter}`}`, key: { ch: "f" } }, { k: "z", label: `zoom panel${ui.zoom ? ":on" : ""}`, key: { ch: "z" } }, { k: "r", label: "refresh 5s", key: { ch: "r" } },
-  { k: "i", label: ui.idleOpen ? "hide idle" : "show idle", key: { ch: "i" } }, { k: "w", label: ui.tab === "worktrees" ? "fleet" : "worktrees", key: { ch: "w" } }, { k: "?", label: "help", key: { ch: "?" } }, { k: "q", label: "quit", key: "quit" },
+  { k: "i", label: ui.idleOpen ? "hide idle" : "show idle", key: { ch: "i" } }, { k: "w", label: ui.tab === "worktrees" ? "fleet" : "worktrees", key: { ch: "w" } }, { k: "l", label: ui.tab === "loop" ? "fleet" : "loop", key: { ch: "l" } }, { k: "?", label: "help", key: { ch: "?" } }, { k: "q", label: "quit", key: "quit" },
 ];
 /** The key legend wrapped to `cols` by the shared key row (chrome.ts): the hit map and the drawing come from the same call. */
 const legend = (ui: FactoryUi, cols: number) => keyRows(keyItems(ui), cols, true);
@@ -226,17 +233,17 @@ export function fitFactory(m: FactoryModel, o: { cols: number; rows: number; zoo
   const fixed = 1 + (m.error ? 1 : 0) + (o.extra ?? 0) + (o.help ? 1 : legend(ui, cols).rows.length), avail = Math.max(0, o.rows - BOX_H - fixed);
   const norm = m.stations.map(s => s.all.filter(c => !c.tok.blocked).length), blk = m.stations.map(s => s.all.filter(c => c.tok.blocked).length);
   const natS = wide ? Math.max(0, ...norm) + Math.max(0, ...blk) : m.stations.reduce((n, s) => n + s.all.length, 0);
-  const wtTab = o.tab === "worktrees", natF = wtTab ? (zoom === "fleet" ? 99 : WT_ROWS) : zoom === "fleet" ? m.fleet.length : Math.min(m.fleet.length, FLEET_MAX_ROWS), natN = Math.max(1, m.needs.length), natL = wide ? flowRows(m.log, cols, null, 999).rows.length : m.log.length;
+  const lowerTab = o.tab === "worktrees" || o.tab === "loop", natF = lowerTab ? (zoom === "fleet" ? 99 : WT_ROWS) : zoom === "fleet" ? m.fleet.length : Math.min(m.fleet.length, FLEET_MAX_ROWS), natN = Math.max(1, m.needs.length), natL = wide ? flowRows(m.log, cols, null, 999).rows.length : m.log.length;
   const stR = wide ? 1 : 5; // rules the stations section pays for
   let b: Budget;
   if (zoom) {
     const body = Math.max(0, avail - 1 - (zoom === "stations" ? stR - 1 : 0));
     b = { stations: zoom === "stations" ? body : 0, fleet: zoom === "fleet" ? body : 0, needs: zoom === "needs" ? body : 0, log: zoom === "log" ? body : 0 };
   } else if (wide) {
-    const [s, fn, l] = allocate([stR + natS, 1 + Math.max(natF, natN), 1 + natL], avail, [stR + 2, 1 + (wtTab ? WT_MIN : 3), 1 + 1]);
+    const [s, fn, l] = allocate([stR + natS, 1 + Math.max(natF, natN), 1 + natL], avail, [stR + 2, 1 + (lowerTab ? WT_MIN : 3), 1 + 1]);
     b = { stations: Math.max(0, s - stR), fleet: Math.max(0, fn - 1), needs: Math.max(0, fn - 1), log: Math.max(0, l - 1) };
   } else {
-    const [s, f, n, l] = allocate([stR + natS, 1 + natF, 1 + natN, 1 + natL], avail, [stR + 5, 1 + (wtTab ? WT_MIN : 2), 1 + 1, 1 + 1]);
+    const [s, f, n, l] = allocate([stR + natS, 1 + natF, 1 + natN, 1 + natL], avail, [stR + 5, 1 + (lowerTab ? WT_MIN : 2), 1 + 1, 1 + 1]);
     b = { stations: Math.max(0, s - stR), fleet: Math.max(0, f - 1), needs: Math.max(0, n - 1), log: Math.max(0, l - 1) };
   }
   const stations = m.stations.map((s, i) => {
@@ -270,11 +277,48 @@ function lowerFrame(m: FactoryModel, ui: FactoryUi, w: number, h: number): Frame
   const lines = f.lines.slice(1, rows - 1).slice(0, h), hits: Hit[] = f.hits.filter(x => x.y >= 1 && x.y <= rows - 2 && x.y - 1 < h && x.act.k !== "key").map(x => ({ ...x, y: x.y - 1, act: x.act.k === "row" ? { k: "row", panel: `wt:${x.act.panel}`, i: x.act.i } : x.act.k === "panel" ? { k: "panel", panel: `wt:${x.act.panel}` } : x.act }));
   return { lines, hits };
 }
-/** The FLEET rule with its two tabs: the active one bright, both clickable (panel `tab:fleet` / `tab:worktrees`). */
+/** The lower tabs, in rule order: the label drawn in the FLEET rule and the panel the click names. */
+const TAB_WORDS: [LowerTab, string][] = [["fleet", "FLEET"], ["worktrees", "WORKTREES"], ["loop", "LOOP"]];
+/** The FLEET rule with its tabs: the active one bright, each one clickable (panel `tab:fleet` / `tab:worktrees` / `tab:loop`). */
 function tabbed(base: Line, tab: LowerTab, y: number): { line: Line; hits: Hit[] } {
-  const t = base[0].t, f = t.indexOf("FLEET"), w = t.indexOf("WORKTREES"), on: Style = { c: C.cy, b: true };
-  const line: Line = [S(t.slice(0, f), mu), S("FLEET", tab === "fleet" ? on : mu), S(t.slice(f + 5, w), mu), S("WORKTREES", tab === "worktrees" ? on : mu), S(t.slice(w + 9), mu)];
-  return { line, hits: [{ y, x0: f, x1: f + 5, act: { k: "panel", panel: "tab:fleet" } }, { y, x0: w, x1: w + 9, act: { k: "panel", panel: "tab:worktrees" } }] };
+  const t = base[0].t, on: Style = { c: C.cy, b: true }, line: Line = [], hits: Hit[] = [];
+  const found = TAB_WORDS.map(([id, word]) => ({ id, word, x: t.indexOf(word) })).filter(x => x.x >= 0).sort((a, b) => a.x - b.x);
+  let at = 0;
+  for (const x of found) {
+    line.push(S(t.slice(at, x.x), mu), S(x.word, tab === x.id ? on : mu));
+    hits.push({ y, x0: x.x, x1: x.x + x.word.length, act: { k: "panel", panel: `tab:${x.id}` } });
+    at = x.x + x.word.length;
+  }
+  line.push(S(t.slice(at), mu));
+  return { line, hits };
+}
+/** The LOOP tab: the stage tiles and gate counts as the words the BB panel and `osiris loop --once` use (loopLines), then the gate list that j/k scroll.
+ * A list that does not fit keeps its first rows; the summary gives up its last lines first. Missing data is said, never drawn as zero. */
+const LOOP_GATES_MIN = 4;
+function loopFrame(m: FactoryModel, ui: FactoryUi, w: number, h: number): Frame {
+  const v = m.loop;
+  if (!v) return { lines: [[S("  reading the loop…", mu)]], hits: [] };
+  if (!v.snap) return { lines: [clipLine([S(termSafe(`  loop: ${v.error ?? "unreadable"}`), { c: C.rd })], w)], hits: [] };
+  const summary = loopLines(v.snap).map(t => clipLine([S(termSafe(t))], w));
+  const gs = v.gates && v.gates.state === "ok" ? v.gates.gates : null;
+  const sel = Math.min(Math.max(0, ui.lp.sel), Math.max(0, (gs?.length ?? 0) - 1)), foc = ui.focus === "fleet";
+  const rows: Line[] = gs ? gs.map((g, i) => gateLine(g, foc && i === sel, m.now, w))
+    : [clipLine([S(termSafe(`  gates: ${v.gates?.hint ?? "not scanned yet"}`), mu)], w)];
+  const sumRows = Math.min(summary.length, Math.max(0, h - 1 - Math.min(LOOP_GATES_MIN, rows.length)));
+  const view = Math.max(0, h - sumRows - 1), start = Math.min(Math.max(0, sel - view + 1), Math.max(0, rows.length - view));
+  const out: Line[] = summary.slice(0, sumRows), hits: Hit[] = [];
+  if (view > 0) {
+    out.push(ruleAt(w, [[`GATES ${gs ? gs.length : "?"}`, 2]]));
+    rows.slice(start, start + view).forEach((r, k) => { hits.push({ y: out.length, x0: 0, x1: w, act: { k: "row", panel: "loop", i: start + k } }); out.push(r); });
+  }
+  return { lines: out.slice(0, h), hits: hits.filter(x => x.y < h) };
+}
+/** One gate row: the stage, the name, the mode, the state, the last run (age, short sha, duration); `▸` marks the selected row. */
+function gateLine(g: GateView, sel: boolean, now: number, w: number): Line {
+  const r = g.lastRun, last = r ? [ageText(Math.max(0, now - r.at)), r.sha ? r.sha.slice(0, 7) : null, r.durationMs !== null ? `${(r.durationMs / 1000).toFixed(1)}s` : null].filter(Boolean).join(" ") : "no runs";
+  const flags = [g.wired ? null : "not wired", g.expired ? "expired" : null, g.stale ? "stale" : null].filter(Boolean).join(" ");
+  const text = termSafe(`${sel ? "▸" : " "} ${g.stage.padEnd(8)} ${g.name.padEnd(22)} ${g.mode.padEnd(9)} ${g.state.padEnd(10)} ${last}${flags ? `  ${flags}` : ""}`);
+  return clipLine(sel ? withStyle([S(text)], { bg: SEL_BG }) : [S(text)], w);
 }
 function layoutInner(m: FactoryModel, ui: FactoryUi, o: { cols: number; color: boolean }, wide: boolean): Frame {
   const cols = o.cols, out: Line[] = [], hits: Hit[] = [], foc = (p: PanelId) => ui.focus === p, bud = m.budget!;
@@ -318,14 +362,14 @@ function layoutInner(m: FactoryModel, ui: FactoryUi, o: { cols: number; color: b
   const capped = <T,>(items: T[], cap: number, draw: (t: T, i: number) => Line, more: (n: number) => string): Line[] =>
     (items.length > cap ? [...items.slice(0, Math.max(0, cap - 1)).map(draw), [S(more(items.length - Math.max(0, cap - 1)), mu)]] : items.map(draw));
   let lowerAt = -1, lowerN = 0;
-  const lower = ui.tab === "worktrees" && z("fleet") ? lowerFrame(m, ui, wide && !ui.zoom ? g.needsX - 1 : cols, Math.max(1, bud.fleet)) : null;
+  const lower = ui.tab !== "fleet" && z("fleet") ? (ui.tab === "loop" ? loopFrame(m, ui, wide && !ui.zoom ? g.needsX - 1 : cols, Math.max(1, bud.fleet)) : lowerFrame(m, ui, wide && !ui.zoom ? g.needsX - 1 : cols, Math.max(1, bud.fleet))) : null;
   const fleetRows = lower ? lower.lines : capped(m.fleet, bud.fleet, (f, i) => fleetLine(f, sel("fleet", i), g, wide ? g.needsItem - 1 : cols), n => `   +${n} more`);
   const first = m.needs.findIndex(x => x.agent);
   const needRows = capped(m.needs, bud.needs, (n, i) => needLine(n, i === first, sel("needs", i), wide && !ui.zoom ? cols - g.needsItem : cols - 2), n => `+${n} more`);
   const fleetShown = lower ? 0 : Math.min(m.fleet.length, bud.fleet > 0 && m.fleet.length > bud.fleet ? bud.fleet - 1 : m.fleet.length), needShown = Math.min(m.needs.length, bud.needs > 0 && m.needs.length > bud.needs ? bud.needs - 1 : m.needs.length);
   if (wide && !ui.zoom) {
     title("fleet", 0, g.needsX - 1); title("needs", g.needsX, cols);
-    const tr = tabbed(ruleAt(rw, [["FLEET", 2], ["WORKTREES", 9], ["NEEDS YOU", g.needsX + 2]], [g.needsX - 1]), ui.tab, out.length); hits.push(...tr.hits); out.push(tr.line);
+    const tr = tabbed(ruleAt(rw, [["FLEET", 2], ["WORKTREES", 9], ["LOOP", 20], ["NEEDS YOU", g.needsX + 2]], [g.needsX - 1]), ui.tab, out.length); hits.push(...tr.hits); out.push(tr.line);
     if (lower) { hits.push(...shiftHits(lower.hits, out.length)); lowerAt = out.length; lowerN = lower.lines.length; }
     const n = Math.max(1, fleetRows.length, needRows.length);
     for (let i = 0; i < n; i++) {
@@ -335,7 +379,7 @@ function layoutInner(m: FactoryModel, ui: FactoryUi, o: { cols: number; color: b
     }
   } else {
     if (z("fleet")) {
-      title("fleet"); const tr = tabbed(ruleAt(rw, [["FLEET", 2], ["WORKTREES", 9]]), ui.tab, out.length); hits.push(...tr.hits); out.push(tr.line);
+      title("fleet"); const tr = tabbed(ruleAt(rw, [["FLEET", 2], ["WORKTREES", 9], ["LOOP", 20]]), ui.tab, out.length); hits.push(...tr.hits); out.push(tr.line);
       if (lower) { hits.push(...shiftHits(lower.hits, out.length)); lowerAt = out.length; lowerN = lower.lines.length; }
       fleetRows.forEach((r, i) => { if (i < fleetShown) row("fleet", i, 0, cols); out.push(clipLine(r, cols)); });
     }
@@ -351,7 +395,7 @@ function layoutInner(m: FactoryModel, ui: FactoryUi, o: { cols: number; color: b
     else m.log.slice(0, cap).forEach((e, i) => { const l: Line = [S("  "), S(clockText(e.at).slice(0, 5), mu), S(` ${e.text}`, e.c !== null ? { c: e.c } : undefined)]; row("log", i, 0, cols); out.push(clipLine(sel("log", i) ? withStyle(l, { bg: SEL_BG }) : l, cols)); });
   }
   for (const n of ui.note) out.push(clipLine([S(` ${n}`, { c: C.ye })], cols));
-  if (ui.help) out.push(statusLine(" tab/shift-tab panel · j/k or arrows move · enter prints the bead id · d prints a dispatch command (never runs it) · f cycles all/active/attention · z zoom · i shows idle agents · click selects, double-click = enter, wheel scrolls · q quit", cols));
+  if (ui.help) out.push(statusLine(" tab/shift-tab panel · j/k or arrows move · enter prints the bead id · d prints a dispatch command (never runs it) · f cycles all/active/attention · z zoom · i shows idle agents · click selects, double-click = enter, wheel scrolls · w worktrees · l loop · q quit", cols));
   else { const kr = legend(ui, cols); for (const h of kr.hits) hits.push({ y: out.length + h.y, x0: h.x0, x1: h.x1, act: { k: "key", key: h.key } }); out.push(...kr.rows); }
   const done = out.map(trimEnd);
   return { lines: o.color ? done : done.map((l, y) => (l.some(g => g.s?.bg === SEL_BG) && !(y >= lowerAt && y < lowerAt + lowerN) ? markSelected(l) : l)), hits }; // the embedded worktrees view marks its own selection (─▸)
@@ -391,6 +435,8 @@ export function selectedItem(m: FactoryModel, ui: FactoryUi): { id: string | nul
   if (ui.focus === "needs") { const n = m.needs[ui.sel.needs]; return n ? { id: n.id, title: n.who } : null; }
   return null;
 }
+/** Gate rows in the LOOP tab (0 when the gates are not read). */
+const loopGateCount = (m: FactoryModel | null): number => { const g = m?.loop?.gates; return g && g.state === "ok" ? g.gates.length : 0; };
 /** The Worktrees tab owns these keys while it is the focused panel: moving, opening, esc, `o`, `d`, filtering. The Factory keeps tab/z/f/?/r/w/q. */
 const wtOwns = (k: Key): boolean => k === "enter" || k === "esc" || isDown(k) || isUp(k) || isCh(k, "o", "d", "/", " ");
 export function factoryKey(ui: FactoryUi, k: Key, m: FactoryModel | null, repo = "", env: WtEnv = NO_ENV): Reduced<FactoryUi> {
@@ -401,7 +447,12 @@ export function factoryKey(ui: FactoryUi, k: Key, m: FactoryModel | null, repo =
     if (k === "shift-tab" && ui.wt.focus === "detail") return { ui: { ...ui, wt: { ...ui.wt, focus: "list", note: [] } } };
   }
   if (k === "quit") return { ui, quit: true };
-  if (isCh(k, "w")) { const tab: LowerTab = ui.tab === "fleet" ? "worktrees" : "fleet"; return { ui: { ...ui, tab, focus: "fleet", note: [] }, refresh: tab === "worktrees" }; }
+  if (ui.tab === "loop" && ui.focus === "fleet") { // the LOOP tab owns j/k (the gate list); its fleet rows are not drawn, so enter and d have no bead
+    if (isDown(k) || isUp(k)) { const max = Math.max(0, loopGateCount(m) - 1); return { ui: { ...ui, lp: { sel: Math.min(max, Math.max(0, ui.lp.sel + (isDown(k) ? 1 : -1))) }, note: [] } }; }
+    if (k === "enter" || isCh(k, "d")) return { ui };
+  }
+  if (isCh(k, "w")) { const tab: LowerTab = ui.tab === "worktrees" ? "fleet" : "worktrees"; return { ui: { ...ui, tab, focus: "fleet", note: [] }, refresh: tab !== "fleet" }; }
+  if (isCh(k, "l")) { const tab: LowerTab = ui.tab === "loop" ? "fleet" : "loop"; return { ui: { ...ui, tab, focus: "fleet", note: [] }, refresh: tab !== "fleet" }; }
   const n = m ? counts(m) : { stations: 0, fleet: 0, needs: 0, log: 0 };
   const idx = PANELS.indexOf(ui.focus);
   if (k === "tab" || k === "shift-tab") return { ui: { ...ui, focus: PANELS[(idx + (k === "tab" ? 1 : PANELS.length - 1)) % PANELS.length], wt: { ...ui.wt, focus: "list" }, note: [] } };
@@ -425,7 +476,8 @@ export function factoryMouse(ui: FactoryUi, a: MouseAct, m: FactoryModel | null,
   const h = a.hit;
   if (!h) return { ui };
   if (h.k === "key") return factoryKey(ui, h.key, m, repo, env);
-  if (h.panel.startsWith("tab:")) { const tab = h.panel.slice(4) as LowerTab; return { ui: { ...ui, tab, focus: "fleet", note: [] }, refresh: tab === "worktrees" && ui.tab !== "worktrees" }; }
+  if (h.k === "row" && h.panel === "loop") return { ui: { ...ui, focus: "fleet", lp: { sel: h.i }, note: [] } }; // a click on a gate row selects it
+  if (h.panel.startsWith("tab:")) { const tab = h.panel.slice(4) as LowerTab; return { ui: { ...ui, tab, focus: "fleet", note: [] }, refresh: tab !== "fleet" && ui.tab !== tab }; }
   if (h.panel.startsWith("wt:") && m?.lower) { // a click inside the embedded worktrees view: the standalone app's own reducer answers it
     const hit = { ...h, panel: h.panel.slice(3) }, r = worktreesMouse(ui.wt, { ...a, hit } as MouseAct, m.wt ?? null, { cols: m.lower.cols, rows: m.lower.rows }, env);
     return { ui: { ...ui, focus: "fleet", wt: r.ui }, refresh: r.refresh };

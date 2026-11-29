@@ -11,7 +11,7 @@ import { SEAM_GUARDS } from "../work/seam-guards/registry.ts";
 import { DEFAULT_POOLS } from "../work/surface-model.ts";
 import { READ_CAP_MS, rangeSpanMs } from "../work/calls-range.ts";
 import { DEMO_OFF, DEMO_REPO } from "./constants.ts";
-import { DEMO_TRANSCRIPT_ROOT, demoIncidents, demoWorktreeStats, demoCalls, demoCodex, demoCommitDetail, demoDayCommits, demoDayCounts, demoDocSection, demoFileDiff, demoGraph, demoMentions, demoPaneTail, demoPanes, demoProjectsJson, demoRepoHealth, demoRepos, demoSpineIndexJson, demoStatus, demoSurface, demoTranscripts, DEMO_HEAD, DEMO_BRANCH } from "./fixture.ts";
+import { DEMO_TRANSCRIPT_ROOT, demoGates, demoLoop, demoProcesses, demoIncidents, demoWorktreeStats, demoCalls, demoCodex, demoCommitDetail, demoDayCommits, demoDayCounts, demoDocSection, demoFileDiff, demoGraph, demoMentions, demoPaneTail, demoPanes, demoProjectsJson, demoRepoHealth, demoRepos, demoSpineIndexJson, demoStatus, demoSurface, demoTranscripts, DEMO_HEAD, DEMO_BRANCH } from "./fixture.ts";
 
 type Handler = (r: any, c?: any) => unknown;
 const refuse = (shape: (reason: string) => unknown): Handler => () => shape(DEMO_OFF);
@@ -98,6 +98,10 @@ export function demoHandlers(now: () => number): Record<string, { kind: "read" |
     herdrStamps: read(() => ({ stamps: {} })),
     herdrStampSet: write(() => { throw new Error(DEMO_OFF); }),
     herdrTeam: write(refuse(reason => ({ ok: false, reason, started: 0, fallback: false }))),
+    // 0.4.0: read-only answers from invented data (never the real repo, gates or process table).
+    factoryLoop: read(() => demoLoop(now())),
+    gatesSnapshot: read(() => demoGates(now())),
+    processSnapshot: read(() => demoProcesses(now())),
     seamReport: read(() => ({ ok: true, report: { at: now(), entries: SEAM_GUARDS.map(g => ({ id: g.id, seam: g.seam, result: { ok: true } })) } })),
     demoState: read(() => ({ on: true })),
     demoSet: write(() => ({ on: true })),

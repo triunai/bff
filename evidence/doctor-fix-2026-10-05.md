@@ -26,7 +26,7 @@ aeh      found    0.1.0        -
 
 Planned actions:
   install Beads: /opt/homebrew/bin/brew install beads
-  upgrade OMC: /Users/khumeren/.local/state/fnm_multishells/1890_1791184881104/bin/npm install -g oh-my-claude-sisyphus@latest
+  upgrade OMC: ~/.local/state/fnm_multishells/<id>/bin/npm install -g oh-my-claude-sisyphus@latest
 
 Non-interactive and --yes not given: no changes made.
 ```

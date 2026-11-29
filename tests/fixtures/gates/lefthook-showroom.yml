@@ -1,0 +1,107 @@
+# lefthook.yml — git hook orchestrator for the self-healing guardrail stack.
+# Migrated off husky 2026-06-11. Spec:
+#   docs/superpowers/specs/2026-06-11-self-healing-guardrail-stack-design.md
+#
+# TWO CLASSES OF COMMAND:
+#   - tag `baseline`  — proven, always-on guards (byte-equivalent to the old husky
+#     setup). NOT silenced by the guardrails toggle.
+#   - tag `guardrail` — the NEW advisory layer (Fallow + dependency-cruiser +
+#     Codex seam-gate). Routed through scripts/guard.mjs, which (a) no-ops when the
+#     `.guardrails-off` sentinel is present and (b) makes every check advisory
+#     (exits 0 so it can never fail the hook — Lefthook has NO `continue_on_error`
+#     flag, so the wrapper exiting 0 is the ONLY way to make a command non-blocking).
+#
+# TWO WAYS TO PAUSE THE GUARDRAILS:
+#   - global, persistent:     npm run guardrails:off                 (sentinel file)
+#   - one-shot, per-invoke:   LEFTHOOK_EXCLUDE=guardrail git push    (tag exclude)
+#
+# NOTE: lefthook does NOT auto-`git add` fixed files (unlike lint-staged). We
+# delegate staged-file handling to `lint-staged` itself, so this is a non-issue.
+
+pre-commit:
+  commands:
+    lint-staged:
+      tags: baseline
+      run: npx lint-staged
+    test-integrity:
+      tags: guardrail
+      # ADVISORY (always exits 0): warns on new .skip/.only, dropped expect()/assert()
+      # and deleted test files in the STAGED diff. A `RED:` comment on or above the
+      # line exempts a deliberate RED-test skip. scripts/check-test-integrity.mjs.
+      run: node scripts/check-test-integrity.mjs
+
+commit-msg:
+  commands:
+    commitlint:
+      tags: baseline
+      # {1} = the commit-message file path git passes to the commit-msg hook.
+      run: npx --no -- commitlint --edit {1}
+    refs-trailer:
+      tags: baseline
+      # Agent commits (Co-Authored-By Claude/Codex/...) need a resolvable `Refs:` trailer; humans exempt (td-h1w.5).
+      run: node scripts/check-refs-trailer.mjs {1}
+
+post-commit:
+  commands:
+    spine-index:
+      tags: baseline
+      # Regenerate .bff/spine-index.json (gitignored) after every commit so the
+      # doc-spine index can never silently fall behind (td-h1w.12; it went 156
+      # commits stale when only a branch-only script produced it). ~0.5s, quiet,
+      # never blocks: a failure only prints one line, check:doc-drift is the
+      # loud backstop (20-commit limit).
+      run: node scripts/spine-index.mjs >/dev/null 2>&1 || echo 'spine-index regeneration failed, run npm run spine:index'
+
+pre-push:
+  parallel: true
+  commands:
+    typecheck:
+      tags: baseline
+      # GitHub Actions CI was retired 2026-10-11 (billing; owner decision), so the
+      # compiler/hook-order gates that ci.yml used to report now block HERE, locally.
+      # Same commands as ci.yml's typecheck / lint / typecheck-strict jobs and as
+      # `verify:deploy` (which Render also runs before every deploy). Not in the
+      # pausable guardrail layer. The full vitest suite is deliberately NOT here.
+      run: npm run typecheck
+    lint-hooks:
+      tags: baseline
+      run: npm run lint:hooks
+    typecheck-strict:
+      tags: baseline
+      run: npm run typecheck:strict
+    check-rpc:
+      tags: baseline
+      # RPC contract drift guard — blocks the push on failure (unchanged behavior).
+      run: npm run check:rpc
+    check-grants:
+      tags: baseline
+      # Grant-hygiene guard (SEC-3): no SECURITY DEFINER / anon-grant in tests, no
+      # new anon/PUBLIC grant to a non-allowlisted fn in migrations > 065, allowlist
+      # in sync across script/migration/pin. Baseline = un-toggleable, blocks push.
+      run: npm run check:grants
+    seam-review:
+      tags: baseline
+      # Codex adversarial seam review. UN-TOGGLEABLE on purpose (self-healing v2,
+      # D-015): invoked DIRECTLY (not via guard.mjs), so `guardrails:off` /
+      # `LEFTHOOK_EXCLUDE=guardrail` silences the NOISY advisory layer but NEVER
+      # the seam reviewer — exactly how check:rpc above bypasses the toggle.
+      # Non-blocking (launch-and-warn; codex-gate always exits 0).
+      # use_stdin forwards git's pre-push refs ("<local ref> <sha> <remote ref> <sha>")
+      # and {1} is the push remote, so the gate reviews exactly the pushed range
+      # instead of guessing (W-194: without them it fell back to @{u}/<remote>/HEAD).
+      use_stdin: true
+      run: node scripts/codex-gate.mjs --remote={1}
+    no-data-push:
+      tags: baseline
+      # Safety rail (td-h1w.5): blocks non-branch/tag refs (refs/dolt/*) and tracked
+      # .beads/.bff/dolt paths. UN-TOGGLEABLE like seam-review: invoked directly, not
+      # via guard.mjs. Reads pre-push stdin (ref list), hence use_stdin.
+      use_stdin: true
+      run: node scripts/check-no-data-push.mjs
+    guardrails:
+      tags: guardrail
+      # The NOISY advisory layer: Fallow + dependency-cruiser + hygiene-check.
+      # (codex-gate MOVED OUT to `seam-review` above so the toggle can't silence
+      # it.) Toggle-aware via guard.mjs (always exits 0). Pause with
+      # `npm run guardrails:off` or `LEFTHOOK_EXCLUDE=guardrail`.
+      run: node scripts/guard.mjs all

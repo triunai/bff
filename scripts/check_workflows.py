@@ -46,6 +46,8 @@ def check_release(workflow):
         problems.append("attest job must hold id-token and attestations: write")
     if jobs.get("privacy", {}).get("continue-on-error"):
         problems.append("privacy must be blocking in release")
+    if not any("gh release view" in str(s.get("run", "")) for s in jobs.get("draft", {}).get("steps", [])):
+        problems.append("draft job must skip when the tag's release already exists (scripts/release.py --publish creates it first)")
     if set(jobs.get("build", {}).get("needs", [])) != {"test", "privacy"}:
         problems.append("build must need test and privacy")
     return problems

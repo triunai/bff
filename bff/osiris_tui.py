@@ -12,7 +12,7 @@ import sys
 from . import trusted_bin
 
 SCRIPT = Path("bin") / "osiris-tui.mjs"
-MODES = ("factory", "worktrees", "prune")
+MODES = ("factory", "worktrees", "prune", "procs")
 
 
 # Environment names a Windows program needs to start at all (node, git and cmd refuse or misbehave without SystemRoot and the profile variables).
@@ -114,6 +114,8 @@ def build_argv(mode, plugin, args):
         raise ValueError("node executable unavailable; the Osiris terminal apps need Node 22.6 or newer" + hint)
     if is_windows() and node.lower().endswith((".cmd", ".bat")):
         raise ValueError(NODE_BUILD_ON_WINDOWS)
+    if mode == "procs":
+        return [node, str(Path(plugin) / SCRIPT), "procs", "--once"] + (["--json"] if args.json else [])
     argv = [node, str(Path(plugin) / SCRIPT), mode, "--repo", str(Path(args.repo or Path.cwd()).resolve())]
     if mode == "prune":
         # The plugin only PLANS: removal lives in bff (osiris_prune), never in the plugin bundle, so --apply is never passed on.
