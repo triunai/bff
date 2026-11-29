@@ -4,8 +4,8 @@ Items move from here into a release (and a ledger entry) when they are built and
 
 ## Next after 0.4.0 (what the 0.4.0 changelog says did not land)
 
-- The LOOP tab inside `bff osiris factory` (the loop is available as `osiris-tui loop --once` and the BB panel).
-- Readers for the Factory loop feeds that still say "not connected": CI, fleet, panes, drift, worktrees, health.
+- Run the LOOP tab in a real interactive terminal (0.4.0 checked it with fixtures and golden frames only).
+- Readers for the Factory loop feeds that still say "not connected": incidents, spine threads, leases, and a wired testing station.
 - Join lanes to processes so the Processes view can offer a "stop" verdict (it has none today).
 - Run `bff gates` against a real lefthook and live `gh`, and the BB panels against a running BB.
 - Bead-to-evidence link: block a bead close without a green run (deferred to 0.5).

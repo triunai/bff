@@ -11,6 +11,7 @@ import { readSpineIndex } from "../spine-feed.ts";
 import { readFleetIncidents } from "../ledger-feed.ts";
 import { readGatesSnapshot } from "./gates-feed.ts";
 import { detectAgentGlass } from "./agent-glass.ts";
+import { readDrift, readWorktrees } from "./loop-readers.ts";
 import { buildStages } from "./factory-loop-model.ts";
 import { NO_AGENT_GLASS, type FeedCoverage, type LoopDeps, type LoopFeedId, type LoopInputs, type LoopSnapshot } from "./loop-contract.ts";
 import type { WorkSurfaceSnapshot } from "./surface-types.ts";
@@ -77,7 +78,7 @@ async function readFiles(repo: string, now: number): Promise<FeedOutcome> {
   return { piece: { files: { instructionFiles, hotStateAgeMs } }, state: "ok" };
 }
 
-/** The feed table. `fleet`, `panes`, `drift` and `worktrees` have no default reader in this lane: they stay not-connected unless `deps.read` supplies them. */
+/** The feed table. `fleet` and `panes` need a BB service (telemetry, herdr): they stay not-connected unless `deps.read` supplies them (server.ts, tui/loop-app.ts via serviceReaders). `worktrees` and `drift` read git and bdi directly. */
 function defaultReaders(now: () => number): Partial<Record<LoopFeedId, FeedReader>> {
   return {
     work: repo => readWork(repo, now()),
@@ -85,6 +86,8 @@ function defaultReaders(now: () => number): Partial<Record<LoopFeedId, FeedReade
     spine: readSpine,
     incidents: readIncidents,
     files: repo => readFiles(repo, now()),
+    worktrees: async repo => { const w = await readWorktrees(repo, now()); return w ? { piece: { worktrees: w }, state: "ok" } : NOT_CONNECTED; },
+    drift: async repo => { const d = await readDrift(repo, now()); return d ? { piece: { drift: d }, state: "ok" } : NOT_CONNECTED; },
     gates: async repo => {
       const g = await readGatesSnapshot(repo);
       return { piece: { gates: g }, state: g.state === "ok" ? "ok" : "not-connected" };

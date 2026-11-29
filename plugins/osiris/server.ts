@@ -41,6 +41,7 @@ import type { Runtime } from "./work/surface-types.ts";
 import { createDemoSwitch, withDemo } from "./demo/serve.ts";
 import { AGENT_GLASS_URL_RE, factoryLoopIn, gatesSnapshot, gatesSnapshotIn, loopSnapshot, processSnapshot, processSnapshotIn, type LoopSnapshot } from "./work/loop-contract.ts";
 import { readFactoryLoop } from "./work/factory-loop-feed.ts";
+import { serviceReaders } from "./work/loop-readers.ts";
 import { readGatesSnapshotCached } from "./work/gates-feed.ts";
 import { readProcessSnapshot } from "./work/process-feed.ts";
 import { discoverRepos, readCommit, readCommitPatch, readDayCommits, readDayCounts, readFileDiff, readGraph, readMentions, readStatus, readWorktreeDiff, readWorktreeStats, validateRepo } from "./git-feed.ts";
@@ -194,6 +195,8 @@ export default async function plugin(bb: BbPluginApi) {
     const dispatchDeps = defaultDeps({ herdrBin: () => resolveHerdrBin() });
     // ONE transcript feed state per plugin load (bounded + throttled inside the service).
     const telemetry = createTelemetryService({ readSnapshot: readWorkSnapshot });
+    // The Factory loop's BB-service-backed feeds (fleet, herdr panes); worktrees and drift are default readers in the assembler.
+    const loopReaders = serviceReaders({ fleet: () => telemetry.fleet(), panes: () => readHerdrPanes(dispatchDeps.herdr, () => readHerdrFeed()) });
     // td-osi.12: keep the Mac awake while agents work. macOS only: elsewhere no setting is defined and the controller is a no-op.
     const awakeSetting = process.platform === "darwin" ? bb.settings.define({ keepAwake: { type: "boolean", label: "Keep Mac awake while agents work", description: "Holds a self-expiring idle-sleep assertion while agents are live. Lid-close still sleeps on battery. macOS only for now.", default: true } }) : null;
     let awakeOn = true, awakeLive = 0;
@@ -327,7 +330,7 @@ export default async function plugin(bb: BbPluginApi) {
         workPaneTail: async ({ paneId, lines }, c) => pluginCaller(c) ? { ok: false, reason: NO_PLUGIN } : !paneSeen(paneId) ? { ok: false, reason: "not a pane from your tracker" } : readPaneTail(paneId, lines),
         workTelemetry: async ({ repo, range }, c) => pluginCaller(c) ? { ok: false, reason: NO_PLUGIN } : telemetry.read(repo === NO_TRACKER ? NO_TRACKER : await assertAllowedRepo(repo), range ? Math.min(rangeSpanMs(range, Date.now()), READ_CAP_MS) : undefined),
         // 0.4.0 (stubs until lanes L2a/L2b/L4a land): the Factory loop, the gates view and the process list. Read only; never for a plugin caller.
-        factoryLoop: async ({ repo }, c) => { if (pluginCaller(c)) throw new Error(NO_PLUGIN); return withAgentGlassUrl(await readFactoryLoop(await assertAllowedRepo(repo))); },
+        factoryLoop: async ({ repo }, c) => { if (pluginCaller(c)) throw new Error(NO_PLUGIN); return withAgentGlassUrl(await readFactoryLoop(await assertAllowedRepo(repo), { read: loopReaders })); },
         gatesSnapshot: async ({ repo, recent }, c) => { if (pluginCaller(c)) throw new Error(NO_PLUGIN); const g = await readGatesSnapshotCached(await assertAllowedRepo(repo)); return recent === undefined ? g : { ...g, gates: g.gates.map(x => ({ ...x, recent: x.recent.slice(-recent) })) }; }, // `recent` is oldest first, so the newest N are the tail
         processSnapshot: async (_r, c) => { if (pluginCaller(c)) throw new Error(NO_PLUGIN); return readProcessSnapshot(); },
         keepAwakeStatus: async () => keepAwakeFact(),

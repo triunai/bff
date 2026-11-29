@@ -51,7 +51,7 @@ export function actorWrites(text) {
 export const countUpdates = texts => texts.reduce((n, t) => n + (t.match(UPDATE_TOKEN) ?? []).length, 0);
 const count = (s, re) => (s.match(new RegExp(re.source, "g")) ?? []).length;
 
-// The REVIEWED git-write argv shapes (td-h1w.14.1, owner OK 2026-10-07; threat model docs/reviews/2026-10-06-usability-blast/fg/fg-gitwrite-threat-model.md).
+// The REVIEWED git-write argv shapes (owner approved 2026-10-07; see the git-write threat model).
 // work/git-write.ts is the ONE runner that builds them, and only in exactly these forms: a ref/name operand is a bare identifier, always after "--", and no
 // flag other than --detach / --no-edit exists. They are removed from the text BEFORE the "git write verb as argv" rule runs, so the tripwire still fires on
 // every other write shape (branch -D, push, commit, checkout, reset, cherry-pick --continue, any flag or operand variation). The shapes match the built
@@ -69,7 +69,7 @@ export const GIT_WRITE_REVIEWED = [
 export const GIT_WRITE_FILES = new Set(["work/git-write.ts", "work/git-write-rules.ts", "dist/server.js", "dist/app.js"]);
 const maskReviewedGit = (name, text) => GIT_WRITE_FILES.has(name) ? GIT_WRITE_REVIEWED.reduce((t, re) => t.replace(re, "$1[]"), text) : text;
 
-// The ONE reviewed tracker-move argv (td-h1w.12, owner OK 2026-10-07 "I can't manually intervene to drag and drop"): `bd update <id> --status <status> --if-status <from>` (compare-and-set), optionally
+// The ONE reviewed tracker-move argv (owner approved 2026-10-07): `bd update <id> --status <status> --if-status <from>` (compare-and-set), optionally
 // `--append-notes <text>`, built only by work/tracker-write.ts from a validated id and a three-literal status allowlist (pinned in tracker-write.test.ts). The id and status
 // are bare identifiers (never literals), so a second literal update argv, a different flag, or a --claim-less variant anywhere else still fails the count below.
 export const TRACKER_MOVE = new RegExp(`\\[\\s*${Q}update${Q}${SEP}${ID}${SEP}${Q}--status${Q}${SEP}${ID}${SEP}${Q}--if-status${Q}${SEP}${ID}(?:${SEP}${Q}--append-notes${Q}${SEP}[^\\]\\[]{1,80})?\\s*\\]`, "g");

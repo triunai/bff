@@ -8,21 +8,22 @@ Versioning policy: [Semantic Versioning](https://semver.org/). While BFF is 0.x,
 
 ## [0.4.0] - 2026-11-29
 
-Bundled Osiris is now 0.4.0 (9f220f7).
+Bundled Osiris is now 0.4.0 (04a9874, stage stable.2).
 
 ### Added
 - `bff gates scan | status | ci | mark | wire`: scan the gates a repo declares (lefthook, GitHub workflows, harness.json, `.bff.json`), record gate runs, snapshot GitHub Actions through `gh`, and print lefthook lines that record runs. Files live under the repo's git directory. `mark` always exits 0 so it never changes the exit of the hook it wraps; `wire` only prints.
 - `bff status [--repo P]... [--all] [--json]`: one cross-repo status that works without BB. It runs the bundled Osiris `loop --once --json` per repo and falls back to a gates-only entry when node, the plugin or the app is missing.
 - `bff osiris procs [--json]`: a read-only list of your own dev servers and test hosts with a stop / check / keep verdict. It never kills or signals anything.
-- Bundled Osiris 0.4.0: the Factory loop (ten tiles, gates line, next steps) as a BB panel and as `osiris-tui loop --once`, a Processes panel, a bounded gates reader (cached 10 s per repo), Agent Glass detection as counts only, and the Blast fix.
+- Bundled Osiris 0.4.0: a LOOP tab in `bff osiris factory` (key `l`: the loop summary plus one row per gate, read only while the tab is open), the Factory loop (ten tiles, gates line, next steps) as a BB panel and as `osiris-tui loop --once`, a Processes panel, a bounded gates reader (cached 10 s per repo), Agent Glass detection as counts only, and the Blast fix.
 
 ### Known limits
 - Not run live in BB: the Factory loop and Processes panels. Not run against a real lefthook or live GitHub: `bff gates`.
-- The LOOP tab inside `bff osiris factory` is not shipped.
-- Factory loop feeds with no reader yet (CI, work counts, fleet, panes, drift, worktrees, health) show "not connected", never zero. The Processes view has no lane join, so it never offers a "stop" verdict.
+- The LOOP tab was checked with fixtures and golden frames only; no interactive terminal session was run. At 80x24 the LOG shows one line less, because the key legend now wraps by one row.
+- Factory loop feeds now read live: work, fleet, herdr panes, worktrees, drift, health, files and Agent Glass counts. Feeds still "not connected", never zero: incidents, spine threads, leases, the testing station (no gate wired), and any feed whose input file is missing (no `ci.json`, no gates manifest, no `.beads` directory). Fleet can miss the 2 s deadline on a cold start. The worktree safe-to-prune count does not protect the installed plugin directory, so it can be one too high, and a worktree with a live pane and an old commit counts as dirty or stale, not active. The Processes view has no lane join, so it never offers a "stop" verdict.
 
 ### Fixed
 - Windows: Herdr is no longer treated as unavailable on Windows. It has a Windows build (installed to `%LOCALAPPDATA%\Programs\Herdr\bin`), so `bff osiris setup` detects it and shows its version, `bff doctor` gives a real install instruction (the installer at `https://herdr.dev/install.ps1`) instead of "no Windows build", and `bff start` launches it in a Windows Terminal tab (or a cmd window). That folder is now in the fixed directory lists in `trusted_bin.py` and `osiris_tui.py`.
+- Bundled Osiris: private tracker ids and a private folder path are gone from comments in `scripts/safety-scan.mjs` (comments only), so the public export gate no longer flags them. The one remaining hit is the copyright holder name in `LICENSE`.
 - The release version rewrite now moves each rewritten file's mtime into a later whole second, so a same-size `0.3.1` -> `0.3.2` rewrite can no longer leave a stale `.pyc` that every test (and every interpreter it spawns) trusts. This covers timestamp-based bytecode (Python's default); `unchecked-hash` pycs ignore source changes by design and are not covered. The new mtime is verified after it is set and advanced if the filesystem rounds it back (FAT), failing loudly if it cannot move.
 - The Windows CI jobs now have timeouts (the unit step 15 minutes), so a hung run fails fast.
 - Windows: Node and BB installed through nvm-windows are now found. nvm-windows keeps its versions in `%LOCALAPPDATA%\nvm\v*` and links the active one at `C:\nvm4w\nodejs` (`NVM_SYMLINK`); the version folders were not searched, so `bff osiris setup` reported Node and BB as missing and the version probes were refused under the default policy. The version folders are now in the fixed directory lists in `trusted_bin.py` and `osiris_tui.py`. The `C:\nvm4w\nodejs` link itself is deliberately not listed: it sits under `C:\`, where any signed-in user can create or replace folders by default.
