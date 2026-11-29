@@ -1,0 +1,186 @@
+{
+ "v": 1,
+ "scanned_at": 1795946400000,
+ "sources": [
+  {
+   "kind": "lefthook",
+   "path": "lefthook.yml",
+   "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "kind": "harness-json",
+   "path": "tool/harness.json",
+   "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  {
+   "kind": "workflow",
+   "path": ".github/workflows/tests.yml",
+   "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+  }
+ ],
+ "gates": [
+  {
+   "id": "lefthook:pre-commit:format-check",
+   "name": "format-check",
+   "source": "lefthook",
+   "hook": "pre-commit",
+   "mode": "blocking",
+   "tags": [],
+   "stage": "harness",
+   "wired": true,
+   "advisory_until": null,
+   "workflow": null
+  },
+  {
+   "id": "lefthook:commit-msg:message-lint",
+   "name": "message-lint",
+   "source": "lefthook",
+   "hook": "commit-msg",
+   "mode": "blocking",
+   "tags": [],
+   "stage": "harness",
+   "wired": true,
+   "advisory_until": null,
+   "workflow": null
+  },
+  {
+   "id": "lefthook:pre-push:unit-tests",
+   "name": "unit-tests",
+   "source": "lefthook",
+   "hook": "pre-push",
+   "mode": "blocking",
+   "tags": [
+    "baseline"
+   ],
+   "stage": "testing",
+   "wired": true,
+   "advisory_until": null,
+   "workflow": null
+  },
+  {
+   "id": "lefthook:pre-push:typecheck",
+   "name": "typecheck",
+   "source": "lefthook",
+   "hook": "pre-push",
+   "mode": "blocking",
+   "tags": [],
+   "stage": "testing",
+   "wired": true,
+   "advisory_until": null,
+   "workflow": null
+  },
+  {
+   "id": "lefthook:pre-push:build",
+   "name": "build",
+   "source": "lefthook",
+   "hook": "pre-push",
+   "mode": "blocking",
+   "tags": [],
+   "stage": "testing",
+   "wired": true,
+   "advisory_until": null,
+   "workflow": null
+  },
+  {
+   "id": "lefthook:pre-push:codex-gate",
+   "name": "codex-gate",
+   "source": "lefthook",
+   "hook": "pre-push",
+   "mode": "advisory",
+   "tags": [
+    "advisory"
+   ],
+   "stage": "review",
+   "wired": false,
+   "advisory_until": null,
+   "workflow": null
+  },
+  {
+   "id": "harness-json:seam-review",
+   "name": "seam-review",
+   "source": "harness-json",
+   "hook": "harness",
+   "mode": "advisory",
+   "tags": [],
+   "stage": "review",
+   "wired": true,
+   "advisory_until": "2026-11-01",
+   "workflow": null
+  },
+  {
+   "id": "harness-json:agentglass",
+   "name": "agentglass",
+   "source": "harness-json",
+   "hook": "harness",
+   "mode": "off",
+   "tags": [],
+   "stage": "harness",
+   "wired": true,
+   "advisory_until": null,
+   "workflow": null
+  },
+  {
+   "id": "bff-check:lint",
+   "name": "lint",
+   "source": "bff-check",
+   "hook": "bff-check",
+   "mode": "blocking",
+   "tags": [],
+   "stage": "testing",
+   "wired": true,
+   "advisory_until": null,
+   "workflow": null
+  },
+  {
+   "id": "ci:tests.yml:test",
+   "name": "test",
+   "source": "ci",
+   "hook": "ci:tests.yml",
+   "mode": "blocking",
+   "tags": [],
+   "stage": "testing",
+   "wired": true,
+   "advisory_until": null,
+   "workflow": "tests"
+  },
+  {
+   "id": "ci:tests.yml:build",
+   "name": "build",
+   "source": "ci",
+   "hook": "ci:tests.yml",
+   "mode": "blocking",
+   "tags": [],
+   "stage": "testing",
+   "wired": true,
+   "advisory_until": null,
+   "workflow": "tests"
+  },
+  {
+   "id": "ci:release.yml:privacy",
+   "name": "privacy",
+   "source": "ci",
+   "hook": "ci:release.yml",
+   "mode": "manual",
+   "tags": [],
+   "stage": "ship",
+   "wired": true,
+   "advisory_until": null,
+   "workflow": "release"
+  },
+  {
+   "id": "ci:nightly.yml:soak",
+   "name": "soak",
+   "source": "ci",
+   "hook": "ci:nightly.yml",
+   "mode": "blocking",
+   "tags": [],
+   "stage": "ship",
+   "wired": true,
+   "advisory_until": null,
+   "workflow": "nightly"
+  }
+ ],
+ "warnings": [
+  "lefthook.yml: key 'extends' not read"
+ ]
+}

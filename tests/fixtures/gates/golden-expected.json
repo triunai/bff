@@ -1,0 +1,330 @@
+{
+ "now": 1795953600000,
+ "malformed": 4,
+ "gates": [
+  {
+   "id": "lefthook:pre-commit:format-check",
+   "name": "format-check",
+   "hook": "pre-commit",
+   "source": "lefthook",
+   "mode": "blocking",
+   "stage": "harness",
+   "wired": true,
+   "state": "pass",
+   "expired": false,
+   "stale": false,
+   "lastRun": {
+    "at": 1795942804000,
+    "durationMs": 4000,
+    "exit": 0,
+    "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "branch": "main",
+    "worktree": "/work/demo-repo",
+    "bead": "demo-3"
+   },
+   "recent": [
+    {
+     "at": 1795942804000,
+     "state": "pass"
+    }
+   ]
+  },
+  {
+   "id": "lefthook:commit-msg:message-lint",
+   "name": "message-lint",
+   "hook": "commit-msg",
+   "source": "lefthook",
+   "mode": "blocking",
+   "stage": "harness",
+   "wired": true,
+   "state": "no-runs",
+   "expired": false,
+   "stale": false,
+   "lastRun": null,
+   "recent": []
+  },
+  {
+   "id": "lefthook:pre-push:unit-tests",
+   "name": "unit-tests",
+   "hook": "pre-push",
+   "source": "lefthook",
+   "mode": "blocking",
+   "stage": "testing",
+   "wired": true,
+   "state": "fail",
+   "expired": false,
+   "stale": false,
+   "lastRun": {
+    "at": 1795950690000,
+    "durationMs": 90000,
+    "exit": 1,
+    "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "branch": "main",
+    "worktree": "/work/demo-repo",
+    "bead": "demo-7"
+   },
+   "recent": [
+    {
+     "at": 1795845680000,
+     "state": "pass"
+    },
+    {
+     "at": 1795950690000,
+     "state": "fail"
+    }
+   ]
+  },
+  {
+   "id": "lefthook:pre-push:typecheck",
+   "name": "typecheck",
+   "hook": "pre-push",
+   "source": "lefthook",
+   "mode": "blocking",
+   "stage": "testing",
+   "wired": true,
+   "state": "running",
+   "expired": false,
+   "stale": false,
+   "lastRun": {
+    "at": 1795953000000,
+    "durationMs": null,
+    "exit": null,
+    "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "branch": "main",
+    "worktree": "/work/demo-repo",
+    "bead": null
+   },
+   "recent": [
+    {
+     "at": 1795953000000,
+     "state": "running"
+    }
+   ]
+  },
+  {
+   "id": "lefthook:pre-push:build",
+   "name": "build",
+   "hook": "pre-push",
+   "source": "lefthook",
+   "mode": "blocking",
+   "stage": "testing",
+   "wired": true,
+   "state": "unknown",
+   "expired": false,
+   "stale": false,
+   "lastRun": {
+    "at": 1795942800000,
+    "durationMs": null,
+    "exit": null,
+    "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "branch": "main",
+    "worktree": "/work/demo-repo",
+    "bead": null
+   },
+   "recent": [
+    {
+     "at": 1795942800000,
+     "state": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "lefthook:pre-push:codex-gate",
+   "name": "codex-gate",
+   "hook": "pre-push",
+   "source": "lefthook",
+   "mode": "advisory",
+   "stage": "review",
+   "wired": false,
+   "state": "not-wired",
+   "expired": false,
+   "stale": false,
+   "lastRun": null,
+   "recent": []
+  },
+  {
+   "id": "harness-json:seam-review",
+   "name": "seam-review",
+   "hook": "harness",
+   "source": "harness-json",
+   "mode": "advisory",
+   "stage": "review",
+   "wired": true,
+   "state": "fail",
+   "expired": true,
+   "stale": false,
+   "lastRun": {
+    "at": 1795782600000,
+    "durationMs": 1800000,
+    "exit": null,
+    "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "branch": "main",
+    "worktree": "/work/demo-repo",
+    "bead": null
+   },
+   "recent": [
+    {
+     "at": 1795782600000,
+     "state": "fail"
+    }
+   ]
+  },
+  {
+   "id": "harness-json:agentglass",
+   "name": "agentglass",
+   "hook": "harness",
+   "source": "harness-json",
+   "mode": "off",
+   "stage": "harness",
+   "wired": true,
+   "state": "off",
+   "expired": false,
+   "stale": false,
+   "lastRun": {
+    "at": 1795521601000,
+    "durationMs": 1000,
+    "exit": 0,
+    "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "branch": "main",
+    "worktree": "/work/demo-repo",
+    "bead": null
+   },
+   "recent": [
+    {
+     "at": 1795521601000,
+     "state": "pass"
+    }
+   ]
+  },
+  {
+   "id": "bff-check:lint",
+   "name": "lint",
+   "hook": "bff-check",
+   "source": "bff-check",
+   "mode": "blocking",
+   "stage": "testing",
+   "wired": true,
+   "state": "fail",
+   "expired": false,
+   "stale": false,
+   "lastRun": {
+    "at": 1795952400000,
+    "durationMs": null,
+    "exit": 127,
+    "sha": null,
+    "branch": null,
+    "worktree": null,
+    "bead": null
+   },
+   "recent": [
+    {
+     "at": 1795952400000,
+     "state": "fail"
+    }
+   ]
+  },
+  {
+   "id": "ci:tests.yml:test",
+   "name": "test",
+   "hook": "ci:tests.yml",
+   "source": "ci",
+   "mode": "blocking",
+   "stage": "testing",
+   "wired": true,
+   "state": "fail",
+   "expired": false,
+   "stale": true,
+   "lastRun": {
+    "at": 1795858200000,
+    "durationMs": 1800000,
+    "exit": null,
+    "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "branch": "main",
+    "worktree": null,
+    "bead": null
+   },
+   "recent": [
+    {
+     "at": 1795695600000,
+     "state": "pass"
+    },
+    {
+     "at": 1795858200000,
+     "state": "fail"
+    }
+   ]
+  },
+  {
+   "id": "ci:tests.yml:build",
+   "name": "build",
+   "hook": "ci:tests.yml",
+   "source": "ci",
+   "mode": "blocking",
+   "stage": "testing",
+   "wired": true,
+   "state": "pass",
+   "expired": false,
+   "stale": true,
+   "lastRun": {
+    "at": 1795858200000,
+    "durationMs": 1800000,
+    "exit": null,
+    "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "branch": "main",
+    "worktree": null,
+    "bead": null
+   },
+   "recent": [
+    {
+     "at": 1795695600000,
+     "state": "pass"
+    },
+    {
+     "at": 1795858200000,
+     "state": "fail"
+    }
+   ]
+  },
+  {
+   "id": "ci:release.yml:privacy",
+   "name": "privacy",
+   "hook": "ci:release.yml",
+   "source": "ci",
+   "mode": "manual",
+   "stage": "ship",
+   "wired": true,
+   "state": "running",
+   "expired": false,
+   "stale": true,
+   "lastRun": {
+    "at": 1795859940000,
+    "durationMs": 60000,
+    "exit": null,
+    "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "branch": "main",
+    "worktree": null,
+    "bead": null
+   },
+   "recent": [
+    {
+     "at": 1795859940000,
+     "state": "running"
+    }
+   ]
+  },
+  {
+   "id": "ci:nightly.yml:soak",
+   "name": "soak",
+   "hook": "ci:nightly.yml",
+   "source": "ci",
+   "mode": "blocking",
+   "stage": "ship",
+   "wired": true,
+   "state": "no-runs",
+   "expired": false,
+   "stale": true,
+   "lastRun": null,
+   "recent": []
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+[
+ "{\"v\":1,\"e\":\"start\",\"run\":\"r000000000001\",\"gate\":\"lefthook:pre-commit:format-check\",\"ts\":1795942800000,\"sha\":\"a1b2c3d4e5f60718293a4b5c6d7e8f9012345678\",\"branch\":\"main\",\"worktree\":\"/work/demo-repo\",\"source\":\"lefthook\",\"pid\":4242,\"bead\":\"demo-3\"}",
+ "{\"v\":1,\"e\":\"end\",\"run\":\"r000000000001\",\"gate\":\"lefthook:pre-commit:format-check\",\"ts\":1795942804000,\"status\":\"pass\",\"exit\":0,\"duration_ms\":4000,\"out\":null}",
+ "{\"v\":1,\"e\":\"start\",\"run\":\"r000000000002\",\"gate\":\"lefthook:pre-push:unit-tests\",\"ts\":1795845600000,\"sha\":\"a1b2c3d4e5f60718293a4b5c6d7e8f9012345678\",\"branch\":\"main\",\"worktree\":\"/work/demo-repo\",\"source\":\"lefthook\",\"pid\":4242}",
+ "{\"v\":1,\"e\":\"end\",\"run\":\"r000000000002\",\"gate\":\"lefthook:pre-push:unit-tests\",\"ts\":1795845680000,\"status\":\"pass\",\"exit\":0,\"duration_ms\":80000,\"out\":null}",
+ "{\"v\":1,\"e\":\"start\",\"run\":\"r000000000003\",\"gate\":\"lefthook:pre-push:unit-tests\",\"ts\":1795950600000,\"sha\":\"a1b2c3d4e5f60718293a4b5c6d7e8f9012345678\",\"branch\":\"main\",\"worktree\":\"/work/demo-repo\",\"source\":\"lefthook\",\"pid\":4242,\"bead\":\"demo-7\",\"stdout\":\"SECRET-OUTPUT-MUST-NOT-APPEAR\"}",
+ "{\"v\":1,\"e\":\"end\",\"run\":\"r000000000003\",\"gate\":\"lefthook:pre-push:unit-tests\",\"ts\":1795950690000,\"status\":\"fail\",\"exit\":1,\"duration_ms\":90000,\"out\":null,\"displayTitle\":\"fix: a commit subject that must not appear\"}",
+ "{\"v\":1,\"e\":\"start\",\"run\":\"r000000000004\",\"gate\":\"lefthook:pre-push:typecheck\",\"ts\":1795953000000,\"sha\":\"a1b2c3d4e5f60718293a4b5c6d7e8f9012345678\",\"branch\":\"main\",\"worktree\":\"/work/demo-repo\",\"source\":\"lefthook\",\"pid\":4242}",
+ "{\"v\":1,\"e\":\"start\",\"run\":\"r000000000005\",\"gate\":\"lefthook:pre-push:build\",\"ts\":1795942800000,\"sha\":\"a1b2c3d4e5f60718293a4b5c6d7e8f9012345678\",\"branch\":\"main\",\"worktree\":\"/work/demo-repo\",\"source\":\"lefthook\",\"pid\":4242}",
+ "{\"v\":1,\"e\":\"start\",\"run\":\"r000000000006\",\"gate\":\"seam-review\",\"ts\":1795780800000,\"sha\":\"a1b2c3d4e5f60718293a4b5c6d7e8f9012345678\",\"branch\":\"main\",\"worktree\":\"/work/demo-repo\",\"source\":\"harness-json\",\"pid\":4242}",
+ "{\"v\":1,\"e\":\"end\",\"run\":\"r000000000006\",\"gate\":\"seam-review\",\"ts\":1795782600000,\"status\":\"timeout\",\"exit\":null,\"duration_ms\":1800000,\"out\":null}",
+ "{\"v\":1,\"e\":\"start\",\"run\":\"r000000000007\",\"gate\":\"harness-json:agentglass\",\"ts\":1795521600000,\"sha\":\"a1b2c3d4e5f60718293a4b5c6d7e8f9012345678\",\"branch\":\"main\",\"worktree\":\"/work/demo-repo\",\"source\":\"harness-json\",\"pid\":4242}",
+ "{\"v\":1,\"e\":\"end\",\"run\":\"r000000000007\",\"gate\":\"harness-json:agentglass\",\"ts\":1795521601000,\"status\":\"pass\",\"exit\":0,\"duration_ms\":1000,\"out\":null}",
+ "{\"v\":1,\"e\":\"end\",\"run\":\"r000000000008\",\"gate\":\"bff-check:lint\",\"ts\":1795952400000,\"status\":\"error\",\"exit\":127,\"duration_ms\":null,\"out\":null}",
+ "{\"v\":1,\"e\":\"start\",\"run\":\"r000000000009\",\"gate\":\"lefthook:pre-push:ghost\",\"ts\":1795953540000,\"sha\":\"a1b2c3d4e5f60718293a4b5c6d7e8f9012345678\",\"branch\":\"main\",\"worktree\":\"/work/demo-repo\",\"source\":\"lefthook\",\"pid\":4242}",
+ "{\"v\":1,\"e\":\"end\",\"run\":\"r000000000009\",\"gate\":\"lefthook:pre-push:ghost\",\"ts\":1795953540500,\"status\":\"pass\",\"exit\":0,\"duration_ms\":500,\"out\":null}",
+ "{not json",
+ "{\"v\":2,\"e\":\"start\",\"run\":\"r00000000000a\",\"gate\":\"x\",\"ts\":1795953600000}",
+ "{\"v\":1,\"e\":\"end\",\"run\":\"r00000000000b\",\"gate\":\"lefthook:pre-push:build\",\"ts\":1795953600000,\"status\":\"exploded\"}",
+ "[\"array\"]"
+]

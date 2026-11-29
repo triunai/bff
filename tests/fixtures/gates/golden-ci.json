@@ -1,0 +1,78 @@
+{
+ "v": 1,
+ "fetched_at": 1795860000000,
+ "state": "ok",
+ "reason": null,
+ "default_branch": "main",
+ "runs": [
+  {
+   "id": 3003,
+   "workflow": "tests",
+   "branch": "feature/x",
+   "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+   "event": "push",
+   "status": "pass",
+   "created_at": 1795859400000,
+   "updated_at": 1795859700000,
+   "jobs": []
+  },
+  {
+   "id": 3002,
+   "workflow": "tests",
+   "branch": "main",
+   "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+   "event": "push",
+   "status": "fail",
+   "created_at": 1795856400000,
+   "updated_at": 1795858200000,
+   "jobs": [
+    {
+     "name": "build",
+     "status": "pass",
+     "started_at": 1795856400000,
+     "completed_at": 1795856700000
+    },
+    {
+     "name": "test (ubuntu-latest, 3.12)",
+     "status": "pass",
+     "started_at": 1795856700000,
+     "completed_at": 1795857600000
+    },
+    {
+     "name": "test (windows-latest, 3.12)",
+     "status": "fail",
+     "started_at": 1795856700000,
+     "completed_at": 1795857900000
+    },
+    {
+     "name": "test (macos-latest, 3.12)",
+     "status": "cancelled",
+     "started_at": 1795856700000,
+     "completed_at": 1795857840000
+    }
+   ]
+  },
+  {
+   "id": 3001,
+   "workflow": "tests",
+   "branch": "main",
+   "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+   "event": "push",
+   "status": "pass",
+   "created_at": 1795694400000,
+   "updated_at": 1795695600000,
+   "jobs": []
+  },
+  {
+   "id": 4001,
+   "workflow": "release",
+   "branch": "main",
+   "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+   "event": "workflow_dispatch",
+   "status": "running",
+   "created_at": 1795859880000,
+   "updated_at": 1795859940000,
+   "jobs": []
+  }
+ ]
+}
