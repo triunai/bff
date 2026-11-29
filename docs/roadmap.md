@@ -2,6 +2,15 @@
 
 Items move from here into a release (and a ledger entry) when they are built and verified. Each says why it matters and where the evidence came from.
 
+## Next after 0.4.0 (what the 0.4.0 changelog says did not land)
+
+- Wire `bff gates scan | status | mark | ci | wire --print` into the CLI, so lefthook runs and `gh` runs are actually recorded.
+- Wire `bff status [--repo P]... [--all] [--json]` (spec: `docs/status-format.md`; the module is a stub today).
+- The Factory loop panel and the LOOP tab in `bff osiris factory`.
+- The Processes panel (read-only: it recommends and never kills).
+- Agent Glass pairing (`docs/agent-glass.md`), counts only, no ingestion.
+- Bead-to-evidence link: block a bead close without a green run (deferred to 0.5).
+
 ## v0.1.2 candidates — Osiris call inspector (from owner screenshots, 2026-10-05)
 
 Source: the owner watched a live Claude Code session in Osiris. In that session's own log, 34 of 717 tool calls were marked as errors, and about half of those were not real failures.
