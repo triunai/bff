@@ -73,7 +73,7 @@ Re-running either line updates in place. They offer to add the bin directory to 
 Prefer download first, then run:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/triunai/bff/v0.4.0/install.sh
+curl -fsSLO https://raw.githubusercontent.com/triunai/bff/v0.4.1/install.sh
 sh install.sh
 bff doctor     # what is present, what is missing, what it would do
 ```

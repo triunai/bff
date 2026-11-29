@@ -6,6 +6,13 @@ Versioning policy: [Semantic Versioning](https://semver.org/). While BFF is 0.x,
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-29
+
+Bundled Osiris is unchanged (0.4.0, 5cbb29a, stage stable.3).
+
+### Fixed
+- Release: the `privacy` job's archive scan now matches archive members against the repo-relative allowlist (the `bff-<ver>/` prefix is stripped), so accepted hits no longer block a release. The v0.4.0 tag's release run failed here, so it never built, attested or drafted, and `bff update` from an earlier release refuses v0.4.0 (no provenance attestation). 0.4.1 is the first 0.4.x release with an attestation; update to it instead of 0.4.0.
+
 ## [0.4.0] - 2026-11-29
 
 Bundled Osiris is now 0.4.0 (5cbb29a, stage stable.3).
