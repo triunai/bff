@@ -448,7 +448,7 @@ class InstallShGhSourceTests(InstallShTests):
         bindir.mkdir()
         for directory in ("/usr/bin", "/bin"):
             for entry in sorted(os.listdir(directory)):
-                if entry != "gh" and not (bindir / entry).exists():
+                if entry != "gh" and not os.path.lexists(str(bindir / entry)):
                     os.symlink(os.path.join(directory, entry), str(bindir / entry))
         return str(self.fakebin) + ":" + str(bindir)
 
