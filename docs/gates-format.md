@@ -21,7 +21,7 @@ page and are pinned by the same golden fixtures (`tests/fixtures/gates/golden-*.
 | File | Writer | Shape | Bound |
 |---|---|---|---|
 | `G/manifest.json` | `bff gates scan` (refreshed by `mark` when a source file's sha256 changed) | overwrite, atomic `os.replace` | 256 KiB |
-| `G/runs.jsonl` (+ `G/runs.1.jsonl`) | `bff gates mark`, `bff check --run` | append, one `os.write` per line on an `O_APPEND` fd, a line at most 2 KiB | rotate at 1 MiB to `runs.1.jsonl` (one generation) |
+| `G/runs.jsonl` (+ `G/runs.1.jsonl`) | `bff gates mark`, `bff check --run` | append, one `os.write` per line on an `O_APPEND` fd under an exclusive lock on `runs.jsonl.lock` (flock; msvcrt on Windows), a line at most 2 KiB | rotate at 1 MiB to `runs.1.jsonl` (one generation) |
 | `G/ci.json` | `bff gates ci [--watch --interval 120]` | overwrite, atomic | 256 KiB |
 
 Readers read at most 256 KiB of a manifest or ci file and the last 512 KiB across `runs.1.jsonl` then `runs.jsonl`. Missing manifest means "not scanned yet".

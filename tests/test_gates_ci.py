@@ -267,7 +267,7 @@ class RealRunnerTests(unittest.TestCase):
         self.assertEqual(seen["kwargs"]["timeout"], 20)
         self.assertNotIn("shell", seen["kwargs"])
         self.assertIn("GH_TOKEN", seen["kwargs"]["inherit"])
-        self.assertEqual(seen["kwargs"]["cwd"], "/tmp/repo")
+        self.assertEqual(seen["kwargs"]["cwd"], str(Path("/tmp/repo")))
 
     def test_missing_gh_is_a_return_code_not_an_exception(self):
         with mock.patch.object(gates_ci.trusted_bin, "which", lambda name, policy=None: None):

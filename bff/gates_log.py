@@ -112,20 +112,52 @@ def append(path, record):
         return False
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
+        lock_fd = os.open(str(path) + ".lock", os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600)
         try:
-            if path.stat().st_size >= MAX_RUNS_BYTES:
-                os.replace(str(path), str(path.with_name(path.stem + ".1" + path.suffix)))
-        except FileNotFoundError:
-            pass
-        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_BINARY", 0)
-        fd = os.open(str(path), flags, 0o600)
-        try:
-            written = os.write(fd, data)
+            # One writer at a time across processes: O_APPEND alone is atomic per write on POSIX but not on Windows,
+            # and two writers could both rotate. A lock that cannot be taken (msvcrt gives up after about 10 s) is an
+            # OSError, so the record is dropped (False) and the gate itself is never blocked.
+            _lock(lock_fd)
+            try:
+                try:
+                    if path.stat().st_size >= MAX_RUNS_BYTES:
+                        os.replace(str(path), str(path.with_name(path.stem + ".1" + path.suffix)))
+                except FileNotFoundError:
+                    pass
+                flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_BINARY", 0)
+                fd = os.open(str(path), flags, 0o600)
+                try:
+                    written = os.write(fd, data)
+                finally:
+                    os.close(fd)
+            finally:
+                _unlock(lock_fd)
         finally:
-            os.close(fd)
+            os.close(lock_fd)
     except OSError:
         return False
     return written == len(data)
+
+
+def _lock(fd):
+    """Exclusive, blocking lock on an open lock-file descriptor (msvcrt byte lock on Windows, flock elsewhere)."""
+    if os.name == "nt":
+        import msvcrt
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(fd, fcntl.LOCK_EX)
+
+
+def _unlock(fd):
+    if os.name == "nt":
+        import msvcrt
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(fd, fcntl.LOCK_UN)
 
 
 def status_for(exit_code):

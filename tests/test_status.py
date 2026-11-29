@@ -38,7 +38,7 @@ class Status(unittest.TestCase):
 
     def test_render_has_a_block_per_repo(self):
         text = status.render(status.collect([Path("/r/a")], runner=lambda argv: (0, DEMO)))
-        self.assertIn("/r/a", text)
+        self.assertIn(str(Path("/r/a")), text)
         self.assertIn("gates:", text)
 
     def test_missing_gates_feed_is_null_not_zero(self):
