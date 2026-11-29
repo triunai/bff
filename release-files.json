@@ -11,6 +11,7 @@
     "bff/cli.py",
     "bff/doctor.py",
     "bff/gates_ci.py",
+    "bff/gates_cli.py",
     "bff/gates_log.py",
     "bff/gates_scan.py",
     "bff/herdr.py",

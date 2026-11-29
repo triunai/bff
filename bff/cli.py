@@ -213,7 +213,13 @@ def main(argv=None):
             command.add_argument("--run", action="store_true", help="Explicitly execute the profile's named argv checks")
         elif name == "hydrate":
             command.add_argument("--ws", help="Select one canonical workstream block")
-    observer = commands.add_parser("osiris", help="Open the BB observer, set up and update the Osiris plugin, or run a terminal app: factory | worktrees | prune")
+    from . import gates_cli
+    gates_cli.add_parser(commands)
+    stat = commands.add_parser("status", help="One status across repos (gates, CI, the Factory loop); works without Beadboard")
+    stat.add_argument("--repo", type=Path, action="append", help="A repository (repeatable; default: the current directory)")
+    stat.add_argument("--all", action="store_true", help="Every repo found one or two levels under ~/Repos")
+    stat.add_argument("--json", action="store_true", help="Machine-readable report")
+    observer = commands.add_parser("osiris", help="Open the BB observer, set up and update the Osiris plugin, or run a terminal app: factory | worktrees | prune | procs")
     observer.add_argument("--url", default=OSIRIS_URL, help="Where BB serves Osiris (default: " + OSIRIS_URL + ")")
     observer.add_argument("--print-url", action="store_true", help="Print only; no connection or browser launch")
     observer.add_argument("--install", action="store_true", help="Deprecated: renamed to bff osiris setup")
@@ -232,6 +238,8 @@ def main(argv=None):
     tui_prune.add_argument("--yes", action="store_true", help="With --apply: do not ask")
     tui_prune.add_argument("--min-idle-days", type=float, help="Days a worktree must be idle to be SAFE (default 3)")
     tui_prune.add_argument("--json", action="store_true", help="Print the plan as JSON")
+    tui_procs = osiris_commands.add_parser("procs", help="Your dev servers and test hosts with a stop/check/keep verdict (read-only; never kills)")
+    tui_procs.add_argument("--json", action="store_true", help="Print the snapshot as JSON")
     setup = osiris_commands.add_parser("setup", help="Check prerequisites and install the pinned Osiris plugin through BB")
     setup.add_argument("--yes", action="store_true", help="Install without asking (never replaces a path: dev install)")
     setup.add_argument("--dry-run", action="store_true", help="Print the plan; change nothing")
@@ -288,7 +296,16 @@ def main(argv=None):
             return self_update(args)
         if args.command == "config":
             return run_config(args)
-        if args.command == "osiris" and args.osiris_command in ("factory", "worktrees", "prune"):
+        if args.command == "gates":
+            from .gates_cli import run as run_gates
+            return run_gates(args)
+        if args.command == "status":
+            from .status import collect, render, repo_list
+            repos = repo_list() if args.all else [Path(r).resolve() for r in (args.repo or [])] or [Path.cwd().resolve()]
+            report = collect(repos)
+            print(json.dumps(report) if args.json else render(report), end="" if not args.json else "\n")
+            return 0
+        if args.command == "osiris" and args.osiris_command in ("factory", "worktrees", "prune", "procs"):
             from .osiris_tui import run_tui
             return run_tui(args.osiris_command, args)
         if args.command == "osiris":

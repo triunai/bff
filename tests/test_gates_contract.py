@@ -102,17 +102,17 @@ class Signatures(unittest.TestCase):
         for fn, _ in SIGNATURES:
             self.assertIn("def " + fn.__name__ + "(", block, fn.__name__)
 
-    def test_stubs_answer_valid_not_connected_values(self):
+    def test_readers_answer_valid_shapes(self):
         manifest = gates_scan.scan(ROOT)
         self.assertEqual(manifest["v"], 1)
-        self.assertEqual(manifest["gates"], [])
-        self.assertEqual(gates_log.reduce(manifest, [], None, 0), [])
-        ci = gates_ci.snapshot(ROOT)
-        self.assertEqual((ci["v"], ci["state"], ci["runs"]), (1, "unavailable", []))
+        self.assertIsInstance(manifest["gates"], list)
+        self.assertIsInstance(gates_log.reduce(manifest, [], None, 0), list)
+        ci = gates_ci.snapshot(ROOT, runner=lambda argv: (1, ""))
+        self.assertEqual((ci["v"], ci["state"]), (1, "unavailable"))
         report = status.collect([])
         self.assertEqual((report["v"], report["repos"], report["next"]), (1, [], []))
         self.assertIsInstance(status.render(report), str)
-        self.assertEqual(status.repo_list(), [])
+        self.assertIsInstance(status.repo_list(), list)
 
 
 if __name__ == "__main__":
