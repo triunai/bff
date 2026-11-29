@@ -13,7 +13,6 @@ from collections import Counter
 from pathlib import Path
 import re
 import secrets
-import subprocess
 import time
 
 from . import trusted_bin
@@ -31,7 +30,7 @@ END_STATUSES = ("pass", "fail", "error", "timeout", "interrupted")
 RANK = {"fail": 5, "running": 4, "cancelled": 3, "skipped": 2, "unknown": 1, "pass": 0}
 BEAD = re.compile(r"[A-Za-z0-9._-]{1,64}")
 SHA = re.compile(r"[0-9a-f]{40,64}")
-_GIT_FAILURES = (OSError, ValueError, subprocess.SubprocessError)
+_GIT_FAILURES = (OSError, ValueError, trusted_bin.TimeoutExpired)
 
 
 def _now_ms():

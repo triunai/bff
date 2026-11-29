@@ -228,7 +228,7 @@ class GitBacked(unittest.TestCase):
         self.repo.mkdir()
         git = trusted_bin.which("git")
         subprocess.run([git, "-C", str(self.repo), "init", "-q"], check=True)
-        subprocess.run([git, "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.com",
+        subprocess.run([git, "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@localhost",
                         "commit", "-q", "--allow-empty", "-m", "init"], check=True)
         self.records = lambda: [json.loads(x) for x in (self.repo / ".git" / "bff" / "gates" / "runs.jsonl").read_text().splitlines()]
 
