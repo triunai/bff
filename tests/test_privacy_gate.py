@@ -147,6 +147,17 @@ class ArchiveTests(GateFixture):
         self.assertEqual(hits(result), {("archive:bff-1/bad.txt", 2, "github-token")})
         self.assertNotIn(PLANTS["github-token"], result.stdout + result.stderr)
 
+    def test_archive_members_use_the_repo_relative_allowlist(self):
+        self.add("a.txt", "clean\n")
+        archive = self.build_tar({
+            "bff-1/vendor/pkg/package.json": b"x\n" + PLANTS["email"].encode() + b"\n",
+            "bff-1/other.txt": b"x\n" + PLANTS["email"].encode() + b"\n",
+        })
+        args = self.allowlist("vendor/pkg/package.json email vendored third-party maintainer address\n")
+        result = run_gate(str(self.repo), "--archive", str(archive), *args)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(hits(result), {("archive:bff-1/other.txt", 2, "email")})
+
     def test_clean_archive_counts_its_members(self):
         self.add("a.txt", "clean\n")
         archive = self.build_tar({"bff-1/ok.txt": b"fine\n"})
