@@ -39,6 +39,10 @@ import { layoutGetImpl, layoutSetImpl } from "./shell/layout-persist.ts";
 import { RUNTIMES } from "./work/runtime-models.ts";
 import type { Runtime } from "./work/surface-types.ts";
 import { createDemoSwitch, withDemo } from "./demo/serve.ts";
+import { AGENT_GLASS_URL_RE, factoryLoopIn, gatesSnapshot, gatesSnapshotIn, loopSnapshot, processSnapshot, processSnapshotIn, type LoopSnapshot } from "./work/loop-contract.ts";
+import { readFactoryLoop } from "./work/factory-loop-feed.ts";
+import { readGatesSnapshot } from "./work/gates-feed.ts";
+import { readProcessSnapshot } from "./work/process-feed.ts";
 import { discoverRepos, readCommit, readCommitPatch, readDayCommits, readDayCounts, readFileDiff, readGraph, readMentions, readStatus, readWorktreeDiff, readWorktreeStats, validateRepo } from "./git-feed.ts";
 const teamMember = z.object({ cli: z.enum(HERDR_CLIS), model: z.string().regex(MODEL_RE).nullable() }).strict();
 const dispatchIn = z.object({ repo: z.string().max(4096), beadId: z.string().max(64), runtime: z.enum(RUNTIMES as [Runtime, ...Runtime[]]), model: z.string().max(64).nullable(), base: z.string().max(200).optional(), token: z.string().max(64).optional(), trustHooks: z.boolean().optional() });
@@ -93,6 +97,10 @@ export const rpcContract = defineRpcContract({
     fleetSnapshot: { input: z.object({}), output: z.any() },
     keepAwakeStatus: { input: z.object({}), output: z.object({ supported: z.boolean(), enabled: z.boolean(), active: z.boolean(), live: z.number() }) },
     seamReport: { input: z.object({ trackerRepo: z.string().max(4096).nullable(), snapshotRepo: z.string().max(4096).nullable(), gitRepo: z.string().max(4096).nullable(), terminalSession: z.string().max(64).nullable(), terminalId: z.string().max(200).nullable().optional() }), output: z.any() },
+    // 0.4.0 (contract: work/loop-contract.ts). Read only; there is no write RPC. Every one refuses plugin callers and is classified in demo/serve.ts.
+    factoryLoop: { input: factoryLoopIn, output: loopSnapshot },
+    gatesSnapshot: { input: gatesSnapshotIn, output: gatesSnapshot },
+    processSnapshot: { input: processSnapshotIn, output: processSnapshot },
     layoutGet: { input: z.object({}), output: z.any() },
     layoutSet: { input: z.object({ layout: z.any() }), output: z.any() },
     demoState: { input: z.object({}), output: z.object({ on: z.boolean() }) },
@@ -236,6 +244,10 @@ export default async function plugin(bb: BbPluginApi) {
     const repoGuard = makeRepoGuard({ discover: async () => (await discoverRepos([])).map(r => r.path), projects: projectPaths, defaultDir: defaultProjectsDir, kvGet: () => bb.storage.kv.get<string[]>(PIN_KEY), kvSet: v => bb.storage.kv.set(PIN_KEY, v), now: Date.now, validateRepo: async p => validateRepo(p) });
     const { assertAllowedRepo, filterAllowedRepos } = repoGuard;
     const pluginCaller = (c: { experimental_caller?: { kind: string } } | undefined) => c?.experimental_caller?.kind === "plugin";
+    // 0.4.0: the Agent Glass link. Loopback only (http://127.0.0.1:<port> or http://localhost:<port>): the schema rejects anything else and the reader re-checks it.
+    // Osiris reads none of Agent Glass's data; this is only the "Open" link on the pairing card.
+    const agentGlassSetting = bb.settings.define({ agentGlassUrl: { type: "string", label: "Agent Glass link (loopback only)", description: "Optional. http://127.0.0.1:<port> or http://localhost:<port> of your own Agent Glass app. Osiris only links to it and reads none of its data.", experimental_schema: z.string().regex(AGENT_GLASS_URL_RE, "must be http://127.0.0.1:<port> or http://localhost:<port>") } });
+    const withAgentGlassUrl = async (s: LoopSnapshot): Promise<LoopSnapshot> => { const v = (await agentGlassSetting.get().catch(() => ({ agentGlassUrl: undefined }))).agentGlassUrl; return typeof v === "string" && AGENT_GLASS_URL_RE.test(v) ? { ...s, pairs: { ...s.pairs, agentGlass: { ...s.pairs.agentGlass, url: v } } } : s; };
     const NO_PLUGIN = "dispatch and pinning are not available to other plugins";
     const gitWrite = makeGitWrite();
     const herdrDispatchDeps = defaultHerdrDispatchDeps({ herdrBin: () => resolveHerdrBin(), envBin: () => resolveEnvBin() });
@@ -314,6 +326,10 @@ export default async function plugin(bb: BbPluginApi) {
         // M5: only a pane that appeared as a joined agent pane in the latest snapshot of an allowed repo; never for a plugin caller.
         workPaneTail: async ({ paneId, lines }, c) => pluginCaller(c) ? { ok: false, reason: NO_PLUGIN } : !paneSeen(paneId) ? { ok: false, reason: "not a pane from your tracker" } : readPaneTail(paneId, lines),
         workTelemetry: async ({ repo, range }, c) => pluginCaller(c) ? { ok: false, reason: NO_PLUGIN } : telemetry.read(repo === NO_TRACKER ? NO_TRACKER : await assertAllowedRepo(repo), range ? Math.min(rangeSpanMs(range, Date.now()), READ_CAP_MS) : undefined),
+        // 0.4.0 (stubs until lanes L2a/L2b/L4a land): the Factory loop, the gates view and the process list. Read only; never for a plugin caller.
+        factoryLoop: async ({ repo }, c) => { if (pluginCaller(c)) throw new Error(NO_PLUGIN); return withAgentGlassUrl(await readFactoryLoop(await assertAllowedRepo(repo))); },
+        gatesSnapshot: async ({ repo, recent }, c) => { if (pluginCaller(c)) throw new Error(NO_PLUGIN); const g = await readGatesSnapshot(await assertAllowedRepo(repo)); return recent === undefined ? g : { ...g, gates: g.gates.map(x => ({ ...x, recent: x.recent.slice(-recent) })) }; }, // `recent` is oldest first, so the newest N are the tail
+        processSnapshot: async (_r, c) => { if (pluginCaller(c)) throw new Error(NO_PLUGIN); return readProcessSnapshot(); },
         keepAwakeStatus: async () => keepAwakeFact(),
         // Runtime seam guards (td-osi.12): read-only; the answer is a verdict per guard, never an action. Never for a plugin caller.
         seamReport: async (view, c) => pluginCaller(c) ? { ok: false, reason: NO_PLUGIN } : { ok: true, report: await runSeams(view) },

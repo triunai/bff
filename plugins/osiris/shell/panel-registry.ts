@@ -23,6 +23,9 @@ const ALL_PANELS: readonly PanelDef[] = [
   {id: "work.board", title: "Board", minWidth: 320, group: "work"},
   {id: "work.factory", title: "Factory", minWidth: 320, group: "work"},
   {id: "work.decisions", title: "Decisions waiting on you", minWidth: 240, group: "work"},
+  // 0.4.0: the Factory loop (10 tiles + gates + CI) and the read-only process list. Neither needs a Beads tracker, so neither uses withSnap.
+  {id: "work.loop", title: "Factory loop", minWidth: 320, group: "work"},
+  {id: "work.procs", title: "Processes", minWidth: 320, group: "work"},
   {id: "sidebar.bottom", title: GRAPH_ENABLED ? "Next up · Commits · Graph" : "Next up · Commits", minWidth: 160, group: "sidebar"},
   {id: "calendar", title: "Calendar", minWidth: 300, group: "spine"},
   // The Calendar's selected day as the Commits git view (components/day-tab.tsx); auto-added beside Inspector on the first day pick.

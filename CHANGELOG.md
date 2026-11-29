@@ -6,11 +6,23 @@ Versioning policy: [Semantic Versioning](https://semver.org/). While BFF is 0.x,
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+Bundled Osiris is now 0.4.0 (e5178df).
+
+### Added
+- Test-gate foundations: a gates log and reducer (`bff/gates_log.py`) kept under the repository's own git directory, plus the scan and CI-snapshot modules. The `bff gates` and `bff status` commands are not wired into the CLI yet.
+- Bundled Osiris 0.4.0: the Factory loop data model and contract, a bounded gates reader over the common git directory, a read-only Processes feed, and the 0.4.0 seam and recorder format. Not in this release: the Factory loop panel, the LOOP tab in the terminal UI, the Processes panel and Agent Glass pairing (their lanes did not land).
+
 ### Fixed
 - Windows: Herdr is no longer treated as unavailable on Windows. It has a Windows build (installed to `%LOCALAPPDATA%\Programs\Herdr\bin`), so `bff osiris setup` detects it and shows its version, `bff doctor` gives a real install instruction (the installer at `https://herdr.dev/install.ps1`) instead of "no Windows build", and `bff start` launches it in a Windows Terminal tab (or a cmd window). That folder is now in the fixed directory lists in `trusted_bin.py` and `osiris_tui.py`.
 - The release version rewrite now moves each rewritten file's mtime into a later whole second, so a same-size `0.3.1` -> `0.3.2` rewrite can no longer leave a stale `.pyc` that every test (and every interpreter it spawns) trusts. This covers timestamp-based bytecode (Python's default); `unchecked-hash` pycs ignore source changes by design and are not covered. The new mtime is verified after it is set and advanced if the filesystem rounds it back (FAT), failing loudly if it cannot move.
 - The Windows CI jobs now have timeouts (the unit step 15 minutes), so a hung run fails fast.
 - Windows: Node and BB installed through nvm-windows are now found. nvm-windows keeps its versions in `%LOCALAPPDATA%\nvm\v*` and links the active one at `C:\nvm4w\nodejs` (`NVM_SYMLINK`); the version folders were not searched, so `bff osiris setup` reported Node and BB as missing and the version probes were refused under the default policy. The version folders are now in the fixed directory lists in `trusted_bin.py` and `osiris_tui.py`. The `C:\nvm4w\nodejs` link itself is deliberately not listed: it sits under `C:\`, where any signed-in user can create or replace folders by default.
+- One Blast worker cap: the dispatch dialog no longer shows the 6-worker team cap beside the 9-worker blast count.
+- The Gate blast only takes built beads (status in progress); open beads that carry a review label are no longer blasted. Pinned by `tests/osiris/blast-gate.test.ts`.
+- `scripts/privacy_gate.py` now exits 0 on this repository: the recorded home path in `evidence/doctor-fix-2026-10-05.md` is redacted, so the release `privacy` job no longer blocks the tag build. The D4 history rewrite is still pending (out of scope here); the old path remains in git history.
+- The release workflow's draft job now skips creating a draft when `scripts/release.py --publish` has already created the release for the tag, instead of failing on the duplicate.
 
 ## [0.3.2] - 2026-10-12
 

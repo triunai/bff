@@ -7,6 +7,8 @@ import { BoardView, boardViewStyles } from "./board-view.tsx";
 import { FactoryView, factoryViewStyles } from "./factory-view.tsx";
 import { FactoryFloor, factoryFloorStyles } from "./factory-floor.tsx";
 import { DecisionsPanel, decisionsPanelStyles } from "./decisions-panel.tsx";
+import { FactoryLoop, factoryLoopStyles } from "./factory-loop.tsx";
+import { ProcessPanel, processPanelStyles } from "./process-panel.tsx";
 import { SidebarBottom, sidebarBottomStyles, type SidebarBottomProps } from "./sidebar-bottom.tsx";
 import { beadGraphStyles } from "./graph/graph-styles.ts";
 import { timeScrubberStyles } from "./time-scrubber.tsx";
@@ -32,6 +34,8 @@ export type WorkPanelCtx = {
   tracker?: string | null;
   error?: string | null;
   onChooseTracker?(): void;
+  /** Only `work.loop` reads this: the selected git repo (falls back to `tracker`). 0.4.0. */
+  repo?: string | null;
 };
 
 function withSnap(c: WorkPanelCtx, render: (s: WorkSurfaceSnapshot) => ReactNode): ReactNode {
@@ -48,6 +52,9 @@ const RENDER: Record<WorkPanelId, (c: WorkPanelCtx) => ReactNode> = {
   "work.board": c => withSnap(c, s => <BoardView snap={s} now={c.now} selectedId={c.selectedId} onSelect={c.onSelect} />),
   "work.factory": c => withSnap(c, s => c.classicFactory ? <FactoryView snap={s} now={c.now} selectedId={c.selectedId} onSelect={c.onSelect} /> : <FactoryFloor snap={s} now={c.now} selectedId={c.selectedId} onSelect={c.onSelect} costs={c.costs ?? null} critical={c.critical ?? null} transcriptLive={c.transcriptLive ?? null} onOpenArchive={c.onOpenArchive} chordAt={c.chordAt} />),
   "work.decisions": c => withSnap(c, s => <DecisionsPanel snap={s} now={c.now} onSelect={c.onSelect} />),
+  // No withSnap: the loop and the process list exist without a Beads tracker (gates, CI and processes are not beads).
+  "work.loop": c => <FactoryLoop repo={c.repo ?? c.tracker ?? null} now={c.now} />,
+  "work.procs": c => <ProcessPanel now={c.now} />,
   "sidebar.bottom": c => <SidebarBottom nextUp={null} {...c.sidebarBottom} snap={c.sidebarBottom?.snap ?? c.snap} now={c.sidebarBottom?.now ?? c.now} selectedId={c.sidebarBottom?.selectedId ?? c.selectedId} onSelectBead={c.sidebarBottom?.onSelectBead ?? c.onSelect} />,
 };
 
@@ -57,7 +64,7 @@ export function renderWorkPanel(id: string, ctx: WorkPanelCtx): ReactNode | null
   return r ? r(ctx) : null;
 }
 
-export const workPanelStyles = beadTreeStyles + boardViewStyles + factoryViewStyles + factoryFloorStyles + decisionsPanelStyles + beadGraphStyles + timeScrubberStyles + sidebarBottomStyles + `
+export const workPanelStyles = beadTreeStyles + boardViewStyles + factoryViewStyles + factoryFloorStyles + decisionsPanelStyles + factoryLoopStyles + processPanelStyles + beadGraphStyles + timeScrubberStyles + sidebarBottomStyles + `
 .oi-wp{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;height:100%;overflow:auto}
 .oi-wp-note{padding:8px}
 `;

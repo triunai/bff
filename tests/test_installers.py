@@ -280,6 +280,11 @@ class WorkflowCheckTests(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         self.assertIn("environment: release", run.stdout)
 
+    def test_draft_without_existing_release_guard_fails(self):
+        run = self.broken('if gh release view "$TAG"', 'if gh release list "$TAG"')
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("already exists", run.stdout)
+
     def test_pipe_to_shell_fails(self):
         bad = "ec" + "ho hi " + "| " + "sh"
         run = self.broken("run: python -m unittest discover -s tests -v", "run: " + bad)
@@ -378,7 +383,7 @@ class InstallShTests(unittest.TestCase):
         run = self.run_sh("--setup", "--prefix", str(self.prefix), "--no-modify-path")
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         stable = self.prefix / "share" / "bff" / "osiris"
-        self.assertRegex(run.stdout, r"Plan: bb plugin install \S*share[/\\]bff[/\\]osiris[/\\]osiris-0\.3\.2-[0-9a-f]{12} --yes")
+        self.assertRegex(run.stdout, r"Plan: bb plugin install \S*share[/\\]bff[/\\]osiris[/\\]osiris-0\.4\.0-[0-9a-f]{12} --yes")
         self.assertIn("Re-run with --yes to install.", run.stdout)
         self.assertNotIn("not publicly released yet", run.stdout + run.stderr)
         self.assertFalse(stable.exists())  # nothing is copied before consent
