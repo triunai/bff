@@ -52,7 +52,8 @@ def is_binary(data):
     return b"\0" in data[:8192]
 
 
-def scan_bytes(label, data, allow, terms):
+def scan_bytes(label, data, allow, terms, match=None):
+    """`match` is the path the allowlist globs are tested against (defaults to `label`)."""
     """Return sorted (label, line, pattern-name) hits for one file's bytes."""
     if is_binary(data):
         return []
@@ -64,7 +65,8 @@ def scan_bytes(label, data, allow, terms):
                 hits.add((label, number, name))
         if any(term in lowered for term in terms):
             hits.add((label, number, "denylist"))
-    return sorted(h for h in hits if not any(fnmatch.fnmatchcase(h[0], g) and h[2] == n for g, n in allow))
+    key = label if match is None else match
+    return sorted(h for h in hits if not any(fnmatch.fnmatchcase(key, g) and h[2] == n for g, n in allow))
 
 
 def tracked_files(repo):
@@ -94,7 +96,9 @@ def scan_archive(archive, allow, terms):
                 continue
             label = "archive:" + member.name
             scanned.add(label)
-            hits += scan_bytes(label, tf.extractfile(member).read(), allow, terms)
+            # Allowlist globs are repo-relative (plugins/osiris/...); archive members sit under one top folder (bff-<version>/).
+            relative = member.name.split("/", 1)[1] if "/" in member.name else member.name
+            hits += scan_bytes(label, tf.extractfile(member).read(), allow, terms, match=relative)
     return hits, scanned
 
 
