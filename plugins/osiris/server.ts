@@ -41,7 +41,7 @@ import type { Runtime } from "./work/surface-types.ts";
 import { createDemoSwitch, withDemo } from "./demo/serve.ts";
 import { AGENT_GLASS_URL_RE, factoryLoopIn, gatesSnapshot, gatesSnapshotIn, loopSnapshot, processSnapshot, processSnapshotIn, type LoopSnapshot } from "./work/loop-contract.ts";
 import { readFactoryLoop } from "./work/factory-loop-feed.ts";
-import { readGatesSnapshot } from "./work/gates-feed.ts";
+import { readGatesSnapshotCached } from "./work/gates-feed.ts";
 import { readProcessSnapshot } from "./work/process-feed.ts";
 import { discoverRepos, readCommit, readCommitPatch, readDayCommits, readDayCounts, readFileDiff, readGraph, readMentions, readStatus, readWorktreeDiff, readWorktreeStats, validateRepo } from "./git-feed.ts";
 const teamMember = z.object({ cli: z.enum(HERDR_CLIS), model: z.string().regex(MODEL_RE).nullable() }).strict();
@@ -328,7 +328,7 @@ export default async function plugin(bb: BbPluginApi) {
         workTelemetry: async ({ repo, range }, c) => pluginCaller(c) ? { ok: false, reason: NO_PLUGIN } : telemetry.read(repo === NO_TRACKER ? NO_TRACKER : await assertAllowedRepo(repo), range ? Math.min(rangeSpanMs(range, Date.now()), READ_CAP_MS) : undefined),
         // 0.4.0 (stubs until lanes L2a/L2b/L4a land): the Factory loop, the gates view and the process list. Read only; never for a plugin caller.
         factoryLoop: async ({ repo }, c) => { if (pluginCaller(c)) throw new Error(NO_PLUGIN); return withAgentGlassUrl(await readFactoryLoop(await assertAllowedRepo(repo))); },
-        gatesSnapshot: async ({ repo, recent }, c) => { if (pluginCaller(c)) throw new Error(NO_PLUGIN); const g = await readGatesSnapshot(await assertAllowedRepo(repo)); return recent === undefined ? g : { ...g, gates: g.gates.map(x => ({ ...x, recent: x.recent.slice(-recent) })) }; }, // `recent` is oldest first, so the newest N are the tail
+        gatesSnapshot: async ({ repo, recent }, c) => { if (pluginCaller(c)) throw new Error(NO_PLUGIN); const g = await readGatesSnapshotCached(await assertAllowedRepo(repo)); return recent === undefined ? g : { ...g, gates: g.gates.map(x => ({ ...x, recent: x.recent.slice(-recent) })) }; }, // `recent` is oldest first, so the newest N are the tail
         processSnapshot: async (_r, c) => { if (pluginCaller(c)) throw new Error(NO_PLUGIN); return readProcessSnapshot(); },
         keepAwakeStatus: async () => keepAwakeFact(),
         // Runtime seam guards (td-osi.12): read-only; the answer is a verdict per guard, never an action. Never for a plugin caller.

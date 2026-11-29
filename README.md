@@ -22,7 +22,7 @@ The shape of that loop (inputs, orchestration, harness, sandbox, model, testing,
 
 ## Status in 0.4.0: gates and the loop
 
-0.4.0 is the foundation release for gate recording and the Factory loop. Read this table before you rely on anything below it. "Not wired" means the code is in the release but no `--help` entry reaches it yet.
+0.4.0 adds gate recording, a cross-repo status and a read-only Factory loop and process view. Read this table before you rely on anything below it. Anything marked "not run live" passed its tests but has not been exercised in a running BB.
 
 | Piece | State in 0.4.0 |
 | --- | --- |
@@ -30,10 +30,10 @@ The shape of that loop (inputs, orchestration, harness, sandbox, model, testing,
 | `bff doctor`, `bff update`, `bff rollback`, `bff config` | Shipped |
 | `bff herdr`, `bff start`, `bff osiris setup / update` | Shipped |
 | `bff osiris factory / worktrees / prune` (terminal apps) | Shipped. `prune` is a dry run unless `--apply` |
-| Gate recording: scan, run log, CI snapshot (`bff/gates_scan.py`, `bff/gates_log.py`, `bff/gates_ci.py`) | In the release as Python modules. **Not wired into the CLI:** there is no `bff gates` command yet |
-| Cross-repo status without BB (`bff/status.py`, spec in [docs/status-format.md](docs/status-format.md)) | Frozen spec and a stub. **Not wired:** there is no `bff status` command yet, and the stub answers an empty report |
-| Osiris reads gate files, loop contract, read-only process feed | In the bundled Osiris 0.4.0 as data and code |
-| Factory loop panel, LOOP tab in `osiris factory`, Processes panel, Agent Glass pairing | **Not in 0.4.0.** Designed; the screens are stubs. See [docs/agent-glass.md](docs/agent-glass.md) |
+| Gate recording: `bff gates scan / status / ci / mark / wire` | Shipped. `scan` and `ci` write only under the repo's git directory; `mark` always exits 0 so it never changes the exit of the hook it wraps; `wire` only prints lefthook lines. Not run against a live lefthook in this release |
+| `bff status [--repo P]... [--all] [--json]` (spec in [docs/status-format.md](docs/status-format.md)) | Shipped. Asks the bundled Osiris `loop --once --json` per repo; with no node, no plugin or a failing app a repo gets a gates-only entry and the command still exits 0 |
+| Osiris reads gate files, Factory loop, read-only process feed | In the bundled Osiris 0.4.0. Feeds with no reader yet (CI, work counts, fleet, panes, drift, worktrees, health) show "not connected", never zero |
+| Factory loop panel and Processes panel in BB, `bff osiris procs`, `osiris-tui loop --once` | Shipped (read-only; nothing kills a process). Panels not run live in BB. The LOOP tab inside `osiris factory` is **not** shipped. Agent Glass: counts only, see [docs/agent-glass.md](docs/agent-glass.md) |
 | Full agent lineage, manual terminal (PTY) recording, enforced hooks and CI adoption, live Beads / Gas / DSH adapters | Not implemented |
 | Windows | `bff`, `doctor`, `update`, `check` and the terminal apps run on Windows CI. `herdr` has a Windows build: `bff doctor` detects it and `bff start` opens it in a Windows Terminal tab. BB and `caffeinate` do not run on Windows |
 
@@ -47,9 +47,9 @@ The gate formats are public and pinned by fixtures: [docs/gates-format.md](docs/
 | --- | --- | --- |
 | Claude Code and Codex transcripts | `bff herdr` reads recent local transcripts and writes metadata only (tests) | Which herdr pane a session ran in; BB thread identity |
 | beads | Osiris reads it through its CLI (`bd --json`) in the Work surface | Write adapters; live evals |
-| lefthook, GitHub Actions | Scan, run log and CI snapshot modules, against copies of real config files (fixtures) | Reaching them from the CLI (not wired); a recorded gate in a real repo |
+| lefthook, GitHub Actions | Scan, run log and CI snapshot, against copies of real config files (fixtures) and `bff gates` end to end in a temp git repo | A recorded gate in a real repo with a real lefthook; `gh` against live GitHub |
 | herdr / Gas Town | herdr is detected and installable by `bff doctor`; `bff start` asks for a herdr session | Gas Town adapters (opt-in experiments, untested live) |
-| Agent Glass | Nothing. Not detected, not linked in 0.4.0 | All of it; the plan is in [docs/agent-glass.md](docs/agent-glass.md) |
+| Agent Glass | Counts of hook commands from fixtures; a loopback-only link setting | Anything against a real Agent Glass install |
 | BB | Plugin install and update through BB's public plugin SDK, tested baseline BB 0.45+ with SDK 0.6.15 | Newer BB versions |
 
 ## Install
@@ -128,11 +128,11 @@ Without BB, three terminal apps run from the installed plugin and need Node 22.6
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the repo layout, the data BFF writes and the boundaries.
 
-## The gate model (specified, partly wired)
+## The gate model
 
 A gate is a check that can block or warn: a lefthook command, a GitHub Actions job, or a `.bff.json` check. The 0.4.0 design is that BFF writes plain metadata files under the repository's git common directory and Osiris only reads them, so the state shown is always a recorded run and never a guess. A gate with no record says "no runs" or "not wired", not "pass". A missing feed says "not connected", never 0.
 
-Nothing records a lefthook run until `bff gates` is wired into the CLI (see the table above). What exists today is the format, the Python scan, log, reducer and CI-snapshot modules, and the TypeScript reducer in Osiris, both pinned by the same golden fixtures. Details, schemas and the privacy rules: [docs/gates-format.md](docs/gates-format.md).
+A lefthook run is recorded only when you add `bff gates mark start/end` lines to that command (`bff gates wire --print` prints them; BFF never edits `lefthook.yml`). Without them a gate reads "not wired" or "no runs". The format, the Python modules and the TypeScript reducer are pinned by the same golden fixtures. Details, schemas and the privacy rules: [docs/gates-format.md](docs/gates-format.md).
 
 ## Privacy boundary
 

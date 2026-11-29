@@ -8,11 +8,18 @@ Versioning policy: [Semantic Versioning](https://semver.org/). While BFF is 0.x,
 
 ## [0.4.0] - 2026-11-29
 
-Bundled Osiris is now 0.4.0 (e5178df).
+Bundled Osiris is now 0.4.0 (9f220f7).
 
 ### Added
-- Test-gate foundations: a gates log and reducer (`bff/gates_log.py`) kept under the repository's own git directory, plus the scan and CI-snapshot modules. The `bff gates` and `bff status` commands are not wired into the CLI yet.
-- Bundled Osiris 0.4.0: the Factory loop data model and contract, a bounded gates reader over the common git directory, a read-only Processes feed, and the 0.4.0 seam and recorder format. Not in this release: the Factory loop panel, the LOOP tab in the terminal UI, the Processes panel and Agent Glass pairing (their lanes did not land).
+- `bff gates scan | status | ci | mark | wire`: scan the gates a repo declares (lefthook, GitHub workflows, harness.json, `.bff.json`), record gate runs, snapshot GitHub Actions through `gh`, and print lefthook lines that record runs. Files live under the repo's git directory. `mark` always exits 0 so it never changes the exit of the hook it wraps; `wire` only prints.
+- `bff status [--repo P]... [--all] [--json]`: one cross-repo status that works without BB. It runs the bundled Osiris `loop --once --json` per repo and falls back to a gates-only entry when node, the plugin or the app is missing.
+- `bff osiris procs [--json]`: a read-only list of your own dev servers and test hosts with a stop / check / keep verdict. It never kills or signals anything.
+- Bundled Osiris 0.4.0: the Factory loop (ten tiles, gates line, next steps) as a BB panel and as `osiris-tui loop --once`, a Processes panel, a bounded gates reader (cached 10 s per repo), Agent Glass detection as counts only, and the Blast fix.
+
+### Known limits
+- Not run live in BB: the Factory loop and Processes panels. Not run against a real lefthook or live GitHub: `bff gates`.
+- The LOOP tab inside `bff osiris factory` is not shipped.
+- Factory loop feeds with no reader yet (CI, work counts, fleet, panes, drift, worktrees, health) show "not connected", never zero. The Processes view has no lane join, so it never offers a "stop" verdict.
 
 ### Fixed
 - Windows: Herdr is no longer treated as unavailable on Windows. It has a Windows build (installed to `%LOCALAPPDATA%\Programs\Herdr\bin`), so `bff osiris setup` detects it and shows its version, `bff doctor` gives a real install instruction (the installer at `https://herdr.dev/install.ps1`) instead of "no Windows build", and `bff start` launches it in a Windows Terminal tab (or a cmd window). That folder is now in the fixed directory lists in `trusted_bin.py` and `osiris_tui.py`.

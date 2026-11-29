@@ -1,1 +1,1 @@
-{"schema_version": 1, "bb_min": "0.45.0", "osiris": {"id": "tool-observer", "version": "0.4.0", "source": "bundled", "commit": "e5178df2b1b79463ef297be60b8fa79f269a3647", "published": true}}
+{"schema_version": 1, "bb_min": "0.45.0", "osiris": {"id": "tool-observer", "version": "0.4.0", "source": "bundled", "commit": "9f220f72369a110a11ce2265f624a5dc2d637b14", "published": true}}

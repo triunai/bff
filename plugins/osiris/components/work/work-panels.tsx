@@ -36,6 +36,8 @@ export type WorkPanelCtx = {
   onChooseTracker?(): void;
   /** Only `work.loop` reads this: the selected git repo (falls back to `tracker`). 0.4.0. */
   repo?: string | null;
+  /** Read-only RPC caller for `work.loop` and `work.procs` (the shell passes `rpc.call`). */
+  rpcCall?(name: string, input: unknown): Promise<unknown>;
 };
 
 function withSnap(c: WorkPanelCtx, render: (s: WorkSurfaceSnapshot) => ReactNode): ReactNode {
@@ -53,8 +55,8 @@ const RENDER: Record<WorkPanelId, (c: WorkPanelCtx) => ReactNode> = {
   "work.factory": c => withSnap(c, s => c.classicFactory ? <FactoryView snap={s} now={c.now} selectedId={c.selectedId} onSelect={c.onSelect} /> : <FactoryFloor snap={s} now={c.now} selectedId={c.selectedId} onSelect={c.onSelect} costs={c.costs ?? null} critical={c.critical ?? null} transcriptLive={c.transcriptLive ?? null} onOpenArchive={c.onOpenArchive} chordAt={c.chordAt} />),
   "work.decisions": c => withSnap(c, s => <DecisionsPanel snap={s} now={c.now} onSelect={c.onSelect} />),
   // No withSnap: the loop and the process list exist without a Beads tracker (gates, CI and processes are not beads).
-  "work.loop": c => <FactoryLoop repo={c.repo ?? c.tracker ?? null} now={c.now} />,
-  "work.procs": c => <ProcessPanel now={c.now} />,
+  "work.loop": c => <FactoryLoop repo={c.repo ?? c.tracker ?? null} now={c.now} call={c.rpcCall} />,
+  "work.procs": c => <ProcessPanel now={c.now} call={c.rpcCall} />,
   "sidebar.bottom": c => <SidebarBottom nextUp={null} {...c.sidebarBottom} snap={c.sidebarBottom?.snap ?? c.snap} now={c.sidebarBottom?.now ?? c.now} selectedId={c.sidebarBottom?.selectedId ?? c.selectedId} onSelectBead={c.sidebarBottom?.onSelectBead ?? c.onSelect} />,
 };
 

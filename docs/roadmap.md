@@ -4,11 +4,10 @@ Items move from here into a release (and a ledger entry) when they are built and
 
 ## Next after 0.4.0 (what the 0.4.0 changelog says did not land)
 
-- Wire `bff gates scan | status | mark | ci | wire --print` into the CLI, so lefthook runs and `gh` runs are actually recorded.
-- Wire `bff status [--repo P]... [--all] [--json]` (spec: `docs/status-format.md`; the module is a stub today).
-- The Factory loop panel and the LOOP tab in `bff osiris factory`.
-- The Processes panel (read-only: it recommends and never kills).
-- Agent Glass pairing (`docs/agent-glass.md`), counts only, no ingestion.
+- The LOOP tab inside `bff osiris factory` (the loop is available as `osiris-tui loop --once` and the BB panel).
+- Readers for the Factory loop feeds that still say "not connected": CI, fleet, panes, drift, worktrees, health.
+- Join lanes to processes so the Processes view can offer a "stop" verdict (it has none today).
+- Run `bff gates` against a real lefthook and live `gh`, and the BB panels against a running BB.
 - Bead-to-evidence link: block a bead close without a green run (deferred to 0.5).
 
 ## v0.1.2 candidates — Osiris call inspector (from owner screenshots, 2026-10-05)

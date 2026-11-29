@@ -94,3 +94,18 @@ export async function readGatesSnapshot(repo: string, io: GatesFs = defaultGates
   const { gates, malformed } = reduceGatesDetailed(manifest.data, runLines, ci.file, now);
   return { v: 1, state: "ok", hint: null, manifestAt: manifest.data.scanned_at, ciAt: ci.file?.fetched_at ?? null, gates, ci: ci.view, malformed };
 }
+
+const CACHE_MS = 10_000;
+const cache = new Map<string, { at: number; snap: GatesSnapshot }>();
+const inflight = new Map<string, Promise<GatesSnapshot>>();
+/** What the `gatesSnapshot` RPC calls: a per-repo cache of 10 s and one read in flight per repo, so a fast poller costs one `git rev-parse` per window. */
+export function readGatesSnapshotCached(repo: string, now: () => number = Date.now): Promise<GatesSnapshot> {
+  const hit = cache.get(repo);
+  if (hit && now() - hit.at < CACHE_MS) return Promise.resolve(hit.snap);
+  const running = inflight.get(repo);
+  if (running) return running;
+  const p = readGatesSnapshot(repo).then(snap => { cache.set(repo, { at: now(), snap }); if (cache.size > 40) cache.delete(cache.keys().next().value as string); return snap; })
+    .finally(() => { inflight.delete(repo); });
+  inflight.set(repo, p);
+  return p;
+}
