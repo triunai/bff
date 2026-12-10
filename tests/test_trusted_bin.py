@@ -265,7 +265,7 @@ class RealSystem(unittest.TestCase):
         plant = sandbox(self)
         script(plant, "herdr", "echo PLANTED")
         with mock.patch.dict(os.environ, {"PATH": str(plant) + os.pathsep + os.environ.get("PATH", "")}):
-            plan = launch.launch_plan("http://localhost:1")
+            plan = launch.launch_plan()
         argv = plan["herdr"]["argv"]
         self.assertTrue(argv is None or not argv[0].startswith(str(plant)), argv)
 

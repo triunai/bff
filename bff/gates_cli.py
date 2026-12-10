@@ -146,8 +146,41 @@ def _mark(args):
     return 0
 
 
+KIT_LEFTHOOK = """pre-commit:
+  commands:
+    bff-quick:
+      run: bff check --run --tier quick
+pre-push:
+  commands:
+    bff-full:
+      run: bff check --run --tier full"""
+
+KIT_CLAUDE = {"hooks": {"PreToolUse": [{"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": "bff guard"}]}]}}
+
+KIT_FALLOW = {"checks": {"fallow-staged": {"argv": ["npx", "fallow", "audit", "--staged"], "tier": "quick"},
+                         "fallow-ci": {"argv": ["npx", "fallow", "--ci"], "tier": "full"}}}
+
+
+def _kit(repo):
+    """The starter kit as text for the owner to paste. Nothing is written and nothing is run."""
+    print("# Starter kit. bff prints these; it never edits lefthook.yml or agent settings.")
+    print("# 1. lefthook.yml: quick checks on commit, the full chain on push")
+    print(KIT_LEFTHOOK)
+    print("# 2. Claude Code settings JSON (.claude/settings.json): refuse a short list of hard-to-undo shell commands")
+    print(json.dumps(KIT_CLAUDE, indent=2))
+    print("# Checks in .bff.json are an argv list (full tier) or {\"argv\": [...], \"tier\": \"quick\"|\"full\"}.")
+    if (repo / "package.json").is_file():
+        print("# 3. Example .bff.json checks for fallow (JS/TS static analyzer). Needs: npm install --save-dev fallow")
+        print("#    audit --staged checks staged changes and by default fails only on new issues; --ci is sarif output, fail on issues, quiet.")
+        print("#    Exit codes: 0 pass, 1 gate failed, 2 runtime error.")
+        print(json.dumps(KIT_FALLOW, indent=2))
+    return 0
+
+
 def _wire(args):
     repo = _repo(args)
+    if args.kit:
+        return _kit(repo)
     manifest = gates_scan.scan(repo)
     names = sorted({g["name"] for g in manifest["gates"] if g["source"] == "lefthook" and not g["wired"]})
     print("# Add these two lines to a lefthook command to record it (bff never edits lefthook.yml):")
@@ -173,6 +206,7 @@ def add_parser(commands):
             sub.add_argument("--interval", type=int, default=120, help="Seconds between fetches with --watch (minimum 30)")
         if name == "wire":
             sub.add_argument("--print", dest="print_only", action="store_true", help="Accepted for clarity; wire only ever prints")
+            sub.add_argument("--kit", action="store_true", help="Print the starter kit: quick pre-commit and full pre-push lefthook entries, the Claude Code guard hook, and (with a package.json) fallow check examples")
     mark = actions.add_parser("mark", help="Record the start or end of a gate run (a recording failure never changes the hook's exit code)")
     mark.add_argument("mark", choices=("start", "end"))
     mark.add_argument("gate")

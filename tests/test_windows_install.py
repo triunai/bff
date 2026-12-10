@@ -26,7 +26,7 @@ class Launcher(unittest.TestCase):
         text = installer.windows_launcher("C:\\Py\\python.exe").decode()
         self.assertTrue(text.startswith("@echo off\r\n"))
         self.assertIn('"C:\\Py\\python.exe" -c "', text)
-        self.assertIn('"%~dp0.." %* & exit /b\r\n', text)
+        self.assertIn('"%~dp0.." %*\r\n', text)
         self.assertNotIn("bff-owned", text)
         self.assertNotIn("\n\n", text.replace("\r\n", "\n"))
 
@@ -34,7 +34,18 @@ class Launcher(unittest.TestCase):
         text = installer.windows_launcher("C:\\Py\\python.exe", "C:\\Users\\a b\\bff\\releases\\" + RELEASE, RELEASE).decode()
         self.assertEqual(installer.shim_release(text), RELEASE)
         self.assertEqual(paths.shim_release(text), RELEASE)
-        self.assertIn('"C:\\Users\\a b\\bff\\releases\\' + RELEASE + '" %* & exit /b', text)
+        self.assertIn('"C:\\Users\\a b\\bff\\releases\\' + RELEASE + '" %*\r\n', text)
+
+    def test_the_launcher_hands_the_interpreter_exit_code_back_to_its_caller(self):
+        # `& exit /b` (no code) returned 0 on real Windows, so bff guard / bff check never failed. The exit must be its own line
+        # and carry %ERRORLEVEL%, which cmd expands only when that line is read, after the interpreter has finished.
+        for text in (installer.windows_launcher("C:\\Py\\python.exe").decode(), installer.windows_launcher("C:\\Py\\python.exe", "D:\\r", RELEASE).decode(),
+                     installer.windows_launcher("C:\\Py\\p\u00e9.exe", "D:\\r", RELEASE).decode()):
+            lines = text.split("\r\n")
+            self.assertEqual(lines[-2], "exit /b %ERRORLEVEL%")
+            self.assertEqual(lines[-1], "")
+            self.assertNotRegex(lines[-3], r"exit\s*/b")
+            self.assertNotIn("& exit", text)
 
     def test_percent_is_escaped_and_quotes_are_refused(self):
         text = installer.windows_launcher("C:\\100%\\python.exe", "D:\\r", RELEASE).decode()

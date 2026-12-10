@@ -3,6 +3,9 @@
   "version": "0.4.1",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.6"
+  },
   "scripts": {
     "test:osiris": "node --test tests/osiris/*.test.ts tests/osiris/*.test.mjs"
   },

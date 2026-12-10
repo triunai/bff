@@ -15,6 +15,7 @@ from .project import blocks, init_repo, inspect_spine, load_profile, repo_root, 
 from .prompt import confirm
 
 OSIRIS_URL = "http://localhost:38886/plugins/tool-observer/overview"
+FACTORY_OFF = "The Factory is disabled. Turn it on with: bff config set factory.enabled on"
 
 
 def doctor():
@@ -195,8 +196,11 @@ def main(argv=None):
     doc.add_argument("--yes", action="store_true", help="Run the install/upgrade plan without prompting")
     doc.add_argument("--no-upgrade", action="store_true", help="Install missing tools only; do not upgrade")
     doc.add_argument("--offline", action="store_true", help="Skip the one GitHub call that checks BFF's own latest release")
-    start = commands.add_parser("start", help="Open running BB Osiris and request an independent Herdr session")
+    start = commands.add_parser("start", help="Show Agent Glass and request an independent Herdr session")
     start.add_argument("--print-plan", action="store_true", help="Print argv and targets without launching or writing")
+    shown = commands.add_parser("glass", help="Show Agent Glass: report whether it looks set up, then open it (a loopback glass.url, else the installed app)")
+    shown.add_argument("--print", action="store_true", help="Report and print what would open; open nothing")
+    shown.add_argument("--repo", type=Path, help="Repository whose .claude settings are checked (default: the current directory)")
     herdr = commands.add_parser("herdr", help="Save metadata (not content) of recent local Claude Code and Codex sessions for Osiris; it cannot tell which Herdr pane a session ran in")
     herdr.add_argument("--once", action="store_true", help="Write the session list once and exit (default: keep refreshing)")
     herdr.add_argument("--latest", type=int, default=8, help="How many of the newest sessions to include (default 8)")
@@ -211,8 +215,10 @@ def main(argv=None):
         command.add_argument("--repo", type=Path, help="Repository to use (default: the one you are in)")
         if name == "check":
             command.add_argument("--run", action="store_true", help="Explicitly execute the profile's named argv checks")
+            command.add_argument("--tier", choices=("quick", "full"), help="With --run: quick runs only checks marked quick, full runs all (default: all)")
         elif name == "hydrate":
             command.add_argument("--ws", help="Select one canonical workstream block")
+    commands.add_parser("guard", help="Agent hook: read a PreToolUse payload on stdin and refuse a short list of hard-to-undo shell commands (exit 2)")
     from . import gates_cli
     gates_cli.add_parser(commands)
     stat = commands.add_parser("status", help="One status across repos (gates, CI, the Factory loop); works without Beadboard")
@@ -230,7 +236,7 @@ def main(argv=None):
     tui_options.add_argument("--once", action="store_true", help="Print one frame and exit")
     tui_options.add_argument("--cols", type=int, help="Frame width for --once")
     tui_options.add_argument("--interval", type=float, help="Refresh seconds, minimum 2")
-    osiris_commands.add_parser("factory", parents=[tui_options], help="The text Factory in this terminal (read-only)")
+    osiris_commands.add_parser("factory", parents=[tui_options], help="The text Factory in this terminal (read-only; off by default: bff config set factory.enabled on)")
     tui_worktrees = osiris_commands.add_parser("worktrees", parents=[tui_options], help="The worktree list in this terminal (read-only)")
     tui_worktrees.add_argument("--all", action="store_true", help="Every repo Osiris discovers, not just --repo")
     tui_prune = osiris_commands.add_parser("prune", parents=[tui_options], help="Plan which worktrees are safe to remove; a dry run unless --apply")
@@ -264,9 +270,11 @@ def main(argv=None):
     observer.add_argument("--no-update-check", action="store_true", help="Skip the once-a-day update notice for this run")
     config = commands.add_parser(
         "config", description="Settings: update.check (daily update notice, default on); update.auto (install verified "
-        "updates without asking, default off, needs gh installed). Change one with: bff config set <name> true|false",
+        "updates without asking, default off, needs gh installed); factory.enabled (the Factory views, default off); glass.url "
+        "(loopback link for bff glass, default unset). Change one with: bff config set <name> <value>",
         help="Read or change bff settings: update.check (daily update notice, default on) and "
-        "update.auto (install verified updates without asking, default off; needs gh installed)")
+        "update.auto (install verified updates without asking, default off; needs gh installed), factory.enabled (Factory views, default off) "
+        "and glass.url (loopback link for bff glass)")
     config_actions = config.add_subparsers(dest="action", required=True)
     config_actions.add_parser("list", help="Print every setting")
     config_get = config_actions.add_parser("get", help="Print one setting")
@@ -277,9 +285,15 @@ def main(argv=None):
     args = parser.parse_args(argv)
     canary_printed = False
     try:
+        if args.command == "guard":
+            from . import guard
+            return guard.main()
         if args.command == "start":
             from .launch import start
-            return start(args, OSIRIS_URL, launch_osiris)
+            return start(args)
+        if args.command == "glass":
+            from . import glass
+            return glass.show(args.print, Path(args.repo or Path.cwd()).resolve(), glass.configured_url())
         if args.command == "herdr":
             try:
                 from .herdr import capture
@@ -305,6 +319,8 @@ def main(argv=None):
             report = collect(repos)
             print(json.dumps(report) if args.json else render(report), end="" if not args.json else "\n")
             return 0
+        if args.command == "osiris" and args.osiris_command == "factory" and not state.factory_enabled(active_state_path()):
+            raise ValueError(FACTORY_OFF)
         if args.command == "osiris" and args.osiris_command in ("factory", "worktrees", "prune", "procs"):
             from .osiris_tui import run_tui
             return run_tui(args.osiris_command, args)
@@ -349,10 +365,18 @@ def main(argv=None):
         for error in errors:
             print("ERROR: " + error)
         print("Limits: code-header and migration checking are not implemented; hooks/CI are not installed by BFF.")
-        results = run_checks(profile, repo) if args.run and not errors else []
+        if args.tier and not args.run:
+            raise ValueError("--tier needs --run")
+        results = run_checks(profile, repo, args.tier) if args.run and not errors else []
+        configured = bool(profile["checks"])
+        if args.run:
+            print("Tier: " + (args.tier or "all"))
+        if args.run and not errors and not results and configured:
+            print("No checks ran: none are marked tier quick (nothing was checked, this is not a pass).")
         print(json.dumps({"spine": "fail" if errors else "pass", "checks": results,
                           "execution": ("blocked-by-spine-errors" if args.run and errors else
-                                        "ran" if results else "no-checks-configured" if args.run else "not-requested")}, indent=2))
+                                        "ran" if results else "no-quick-checks" if args.run and configured else
+                                        "no-checks-configured" if args.run else "not-requested")}, indent=2))
         return 1 if errors or any(result["status"] != "pass" for result in results) else 0
     except (ValueError, OSError, KeyError, TypeError, UnicodeError, trusted_bin.TimeoutExpired, http.client.HTTPException) as exc:
         if args.command == "check" and not canary_printed:

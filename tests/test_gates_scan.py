@@ -169,6 +169,12 @@ class OtherSources(unittest.TestCase):
         self.assertTrue(all(g["stage"] == "testing" and g["wired"] and g["source"] == "bff-check" for g in manifest["gates"]))
         self.assertNotIn("SECRET-ARGV", json.dumps(manifest))
 
+    def test_bff_check_reads_object_form(self):
+        profile = {"schema_version": 1, "router": "AGENTS.md", "checks": {"lint": {"argv": ["x"], "tier": "quick"}, "tests": ["npm", "test"]}}
+        repo = Repo({".bff.json": json.dumps(profile)})
+        self.addCleanup(repo.close)
+        self.assertEqual([g["id"] for g in repo.scan()["gates"]], ["bff-check:lint", "bff-check:tests"])
+
     def test_jobs_and_scripts_and_guardrail_tags(self):
         text = (
             "pre-push:\n"

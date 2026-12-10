@@ -6,6 +6,21 @@ Versioning policy: [Semantic Versioning](https://semver.org/). While BFF is 0.x,
 
 ## [Unreleased]
 
+### Added
+- `bff glass [--print] [--repo P]`: shows Agent Glass, the one visual surface. It reports one of four states (absent, hooks-only, installed, unknown) from a Python port of the Osiris plugin's detection (hook commands counted in `~/.claude/settings.json`, `<repo>/.claude/settings.json` and `settings.local.json`; counts only, never its payload store), then opens the loopback `glass.url` if set, else the installed app (macOS `/Applications/agentglass.app`; an `agentglass` executable in a trusted directory elsewhere), else says what is missing and links https://github.com/SirAllap/agentglass/releases. Not run against a real Agent Glass: it is not installed on the machine that wrote this, and its Windows and Linux install locations are unverified.
+- `bff config`: `glass.url` (loopback `http://127.0.0.1:<port>` or `http://localhost:<port>` only, empty clears) and `factory.enabled` (default off).
+- `bff doctor` prints an Agent Glass row (state, and the release link when it is not installed). It reports only and never installs it.
+- `bff guard`: a safe-command guard for agent shell tools, meant as a Claude Code PreToolUse hook. It reads the hook payload on stdin and exits 2 for force push, `--no-verify`, `reset --hard`, forced worktree removal, a download piped into a shell, recursive world-writable permissions, printing an env file, and recursive deletes outside build directories. It covers bash, cmd and PowerShell spellings and is pure Python, so one hook line works on Windows, macOS and Linux. Anything it cannot read is allowed.
+- Check tiers: a `.bff.json` check may be `{"argv": [...], "tier": "quick"|"full"}` (a plain argv list stays valid and means full). `bff check --run --tier quick|full` runs the quick checks or all of them; with no `--tier` it runs everything as before, and a quick run with no quick checks says nothing ran. `bff gates wire --kit` prints a starter kit to paste (never installs it): a pre-commit quick entry, a pre-push full entry, the Claude Code `bff guard` hook, and, when the repo has a `package.json`, example fallow checks.
+
+### Changed
+- `bff start` now shows Agent Glass (the `bff glass` path) instead of opening BB Osiris first; the Herdr session request is unchanged. `bff osiris` still opens BB explicitly.
+- The Factory is off by default (`factory.enabled`). `bff osiris factory` prints one line saying it is disabled and how to enable it, and exits 2; `bff status` skips the Node Factory loop and returns the gates-only entry labelled "The Factory loop is disabled" (`"factory": "disabled"` in `--json`). Turn it on with `bff config set factory.enabled on`; behaviour is then as before. Nothing was deleted and the BB panels are unchanged. `bff osiris worktrees | prune | procs` are not the Factory and stay on.
+- The Windows CI smoke step first asserts the disabled refusal (exit 2 and the how-to-enable line), then enables the setting and runs `factory --once` for real, so both paths stay covered.
+
+### Fixed
+- Windows: the `bff.cmd` launcher ended in `& exit /b`, which handed the caller exit code 0 on real Windows whatever `bff` returned (found by the Windows CI smoke step that expects `bff osiris factory` to exit 2). On Windows `bff guard`, `bff check --run` and `bff gates` therefore never failed a hook or script. The launcher now ends in its own `exit /b %ERRORLEVEL%` line. Affected: every release with the Windows launcher, v0.2.0 through v0.4.1. Existing Windows users: run `bff update` (activation rewrites `bin\bff.cmd` from the new release) or re-run the installer; until then do not rely on exit codes from `bff.cmd`.
+
 ## [0.4.1] - 2026-11-29
 
 Bundled Osiris is unchanged (0.4.0, 5cbb29a, stage stable.3).

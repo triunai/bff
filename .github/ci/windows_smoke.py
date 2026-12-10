@@ -51,13 +51,14 @@ def log_path(name):
     return LOGS / (re.sub(r"[^A-Za-z0-9_.-]+", "_", name) + ".log")
 
 
-def run(name, command, env=None, check=True, timeout=300):
+def run(name, command, env=None, check=True, timeout=300, stdin=None):
     """Run a child process, echo and log its combined output, and return (returncode, output)."""
     shown = " ".join(str(c) for c in command)
     print("::group::" + name + "\n$ " + shown, flush=True)
     try:
         done = subprocess.run([str(c) for c in command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              env=env, timeout=timeout)
+                              env=env, timeout=timeout, input=None if stdin is None else stdin.encode("utf-8"),
+                              stdin=subprocess.DEVNULL if stdin is None else None)
         code, output = done.returncode, done.stdout.decode("utf-8", "replace")
     except (OSError, subprocess.TimeoutExpired) as exc:
         code, output = 127, "could not run: %r" % (exc,)
@@ -160,6 +161,20 @@ def cmd_verify(args):
         raise SystemExit("doctor crashed (exit %s)" % code)
 
 
+def cmd_exitcode(args):
+    """A non-zero exit of the Python process must reach the caller of the installed bff.cmd (it did not when the shim ended in a bare `& exit /b`)."""
+    cmd = bff_command(args.prefix)
+    for tag, caller in (("cmd", ["cmd", "/c", cmd]), ("direct", [cmd])):
+        blocked = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push --force origin main"}})
+        code, out = run("exitcode-guard-blocked-" + tag, caller + ["guard"], check=False, stdin=blocked)
+        if code != 2:
+            raise SystemExit("bff guard on a blocked command exited %s through bff.cmd (%s), expected 2: %s" % (code, tag, out))
+        allowed = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status"}})
+        code, out = run("exitcode-guard-allowed-" + tag, caller + ["guard"], check=False, stdin=allowed)
+        if code != 0:
+            raise SystemExit("bff guard on git status exited %s through bff.cmd (%s), expected 0: %s" % (code, tag, out))
+
+
 def cmd_negative(args):
     """A deliberately broken bff.cmd must be caught by verify; if verify passes, the smoke test is blind."""
     cmd = bff_command(args.prefix)
@@ -177,7 +192,7 @@ def cmd_negative(args):
 
 
 def cmd_tui(args):
-    """prune (dry run) and factory --once against a fixture git repo, through the installed bff.cmd and the checkout's Osiris plugin."""
+    """prune (dry run), the Factory off-by-default refusal, then factory --once (after turning it on) against a fixture git repo, through the installed bff.cmd and the checkout's Osiris plugin."""
     cmd = bff_command(args.prefix)
     repo = Path(tempfile.mkdtemp(prefix="bff-fixture-")) / "repo"
     repo.mkdir()
@@ -188,9 +203,15 @@ def cmd_tui(args):
     code, out = run("tui-prune", ["cmd", "/c", cmd, "osiris", "prune", "--repo", repo], env=env)
     if "Traceback" in out:
         raise SystemExit("prune crashed: " + out)
+    # The Factory is off by default: first prove the refusal path (exit 2, one line, nothing run), then turn it on and exercise the real node path.
+    code, out = run("tui-factory-off", ["cmd", "/c", cmd, "osiris", "factory", "--repo", repo, "--once", "--no-color"], env=env, check=False)
+    if code != 2 or "Factory is disabled" not in out or "bff config set factory.enabled on" not in out:
+        raise SystemExit("factory off did not refuse with exit 2 and the how-to-enable line (exit " + str(code) + "): " + out)
+    run("tui-factory-enable", ["cmd", "/c", cmd, "config", "set", "factory.enabled", "on"], env=env)
     if shutil.which("node"):
-        code, out = run("tui-factory", ["cmd", "/c", cmd, "osiris", "factory", "--repo", repo, "--once", "--no-color"], env=env)
-        if not out.strip() or "Traceback" in out:
+        # Exit 1 with "feed error: bd is not available" is the honest answer on a runner without bd (the shim used to hide it as 0); a crash is what must fail.
+        code, out = run("tui-factory", ["cmd", "/c", cmd, "osiris", "factory", "--repo", repo, "--once", "--no-color"], env=env, check=False)
+        if code not in (0, 1) or not out.strip() or "Traceback" in out:
             raise SystemExit("factory printed nothing useful: " + out)
 
 
@@ -200,7 +221,7 @@ def main():
     for name, fn, opts in (
         ("build", cmd_build, ("out",)), ("fake-gh", cmd_fake_gh, ("bindir",)),
         ("install-py", cmd_install_py, ("dist", "prefix", "work")), ("activate", cmd_activate, ("prefix", "work")),
-        ("verify", cmd_verify, ("prefix",)), ("tui", cmd_tui, ("prefix", "plugin")), ("negative", cmd_negative, ("prefix",)),
+        ("verify", cmd_verify, ("prefix",)), ("tui", cmd_tui, ("prefix", "plugin")), ("negative", cmd_negative, ("prefix",)), ("exitcode", cmd_exitcode, ("prefix",)),
     ):
         p = sub.add_parser(name)
         for o in opts:

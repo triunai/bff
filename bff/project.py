@@ -56,6 +56,18 @@ def contained(repo, name):
     return path
 
 
+TIERS = ("quick", "full")
+
+
+def check_argv(value):
+    """A check is an argv list (full tier) or {"argv": [...], "tier": "quick"|"full"}."""
+    return value.get("argv") if isinstance(value, dict) else value
+
+
+def check_tier(value):
+    return value.get("tier", "full") if isinstance(value, dict) else "full"
+
+
 def load_profile(repo):
     profile = json.loads(contained(repo, ".bff.json").read_text(encoding="utf-8"))
     if not isinstance(profile, dict) or profile.get("schema_version") != 1:
@@ -70,7 +82,11 @@ def load_profile(repo):
     checks = profile.get("checks")
     if not isinstance(checks, dict):
         raise ValueError("Profile checks must be named argv lists")
-    for name, argv in checks.items():
+    for name, value in checks.items():
+        if isinstance(value, dict):
+            if set(value) - {"argv", "tier"} or value.get("tier", "full") not in TIERS:
+                raise ValueError("Invalid check tier or keys (tier must be quick or full): " + str(name))
+        argv = check_argv(value)
         if (not isinstance(name, str) or not name or not isinstance(argv, list) or not argv or
                 any(not isinstance(arg, str) or "\x00" in arg for arg in argv) or not argv[0]):
             raise ValueError("Invalid named check argv: " + str(name))
@@ -201,9 +217,13 @@ def inspect_spine(paths):
     return texts, workstreams, errors
 
 
-def run_checks(profile, repo):
+def run_checks(profile, repo, tier=None):
+    """tier None or "full" runs every check; "quick" runs only the checks marked quick."""
     results = []
-    for name, argv in profile["checks"].items():
+    for name, value in profile["checks"].items():
+        argv = check_argv(value)
+        if tier == "quick" and check_tier(value) != "quick":
+            continue
         started = time.monotonic()
         status, code = "error", None
         try:
@@ -215,15 +235,15 @@ def run_checks(profile, repo):
                 raise FileNotFoundError("no trusted program named " + argv[0])
             result = trusted_bin.run([program] + list(argv[1:]), policy=trusted_bin.own_policy(program) if absolute else None, cwd=str(repo), timeout=120, text=True,
                                      inherit=trusted_bin.TOOL_INHERIT, stdout=trusted_bin.PIPE, stderr=trusted_bin.PIPE)
-            results.append({"name": name, "argv": argv,
+            results.append({"name": name, "tier": check_tier(value), "argv": argv,
                             "status": "pass" if result.returncode == 0 else "nonzero",
                             "returncode": result.returncode, "stdout": result.stdout, "stderr": result.stderr})
             status, code = gates_log.status_for(result.returncode)
         except FileNotFoundError as exc:
-            results.append({"name": name, "argv": argv, "status": "missing-executable", "error": str(exc)})
+            results.append({"name": name, "tier": check_tier(value), "argv": argv, "status": "missing-executable", "error": str(exc)})
             status, code = "error", 127
         except (OSError, trusted_bin.TimeoutExpired, UnicodeError) as exc:
-            results.append({"name": name, "argv": argv, "status": "tool-error", "error": str(exc)})
+            results.append({"name": name, "tier": check_tier(value), "argv": argv, "status": "tool-error", "error": str(exc)})
             status = "timeout" if isinstance(exc, trusted_bin.TimeoutExpired) else "error"
         # One end record per check for the Factory loop (docs/gates-format.md). It never changes the result above.
         gates_log.record_check(repo, name, status, code, started)

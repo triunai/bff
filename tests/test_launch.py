@@ -30,11 +30,12 @@ class StartTests(unittest.TestCase):
     def test_print_plan_has_no_writes_browser_or_subprocess(self):
         with mock.patch("bff.launch.Path.home", return_value=self.home), \
                 mock.patch("bff.launch.trusted_bin.which", return_value="/fake/herdr"), \
-                mock.patch("bff.cli.launch_osiris") as observer, \
+                mock.patch("bff.launch.glass.show") as observer, \
                 mock.patch("bff.launch.trusted_bin.run") as run:
             result, stdout, stderr = self.command(["start", "--print-plan"])
             self.assertEqual(result, 0, stderr)
-            self.assertIn(cli.OSIRIS_URL, stdout)
+            self.assertIn('"glass"', stdout)
+            self.assertNotIn("38886", stdout)
             self.assertIn('"argv": [\n      "/fake/herdr"\n    ]', stdout)
             self.assertIn('"session": "default"', stdout)
             self.assertEqual(list(self.home.iterdir()), [])
@@ -46,7 +47,7 @@ class StartTests(unittest.TestCase):
         with mock.patch("bff.launch.Path.home", return_value=self.home), \
                 mock.patch("bff.launch.sys.platform", "darwin"), \
                 mock.patch("bff.launch.trusted_bin.which", return_value="/fake path/herdr"), \
-                mock.patch("bff.cli.launch_osiris", return_value=0) as observer, \
+                mock.patch("bff.launch.glass.show", return_value=0) as observer, mock.patch("bff.launch.glass.current_plan", return_value={}), \
                 mock.patch("bff.launch.trusted_bin.run", return_value=subprocess.CompletedProcess([], 0)) as run:
             result, stdout, stderr = self.command(["start"])
             self.assertEqual(result, 0, stderr)
@@ -54,7 +55,8 @@ class StartTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o700)
             self.assertTrue(path.read_text(encoding="utf-8").endswith("exec '/fake path/herdr'\n"))
             self.assertNotIn("--session", path.read_text(encoding="utf-8"))
-            observer.assert_called_once_with(cli.OSIRIS_URL, False)
+            observer.assert_called_once()
+            self.assertIs(observer.call_args[0][0], False)  # print_only is False: it really opens
             run.assert_called_once_with(["/usr/bin/open", "-a", "Terminal", str(path)], timeout=10, inherit=trusted_bin.TOOL_INHERIT)
             self.assertIn("startup is unverified", stdout)
             self.assertIn("capture is separate", stdout)
@@ -76,28 +78,34 @@ class StartTests(unittest.TestCase):
 
     @winskip.posix_only('asserts the macOS/Linux herdr message; the Windows message is pinned in test_launch_windows')
     def test_bb_missing_report_and_missing_herdr(self):
-        with mock.patch("bff.cli.launch_osiris", side_effect=ConnectionRefusedError("not running")), \
+        with mock.patch("bff.launch.glass.show", side_effect=ValueError("no browser")), mock.patch("bff.launch.glass.current_plan", return_value={}), \
                 mock.patch("bff.launch.trusted_bin.which", return_value=None):
             result, stdout, stderr = self.command(["start"])
             self.assertEqual(result, 1)
-            self.assertIn("BB observer unavailable", stderr)
+            self.assertIn("Agent Glass unavailable", stderr)
             self.assertIn("Herdr executable unavailable", stderr)
 
     def test_nonmac_detected_terminal_argv_and_unsupported_report(self):
         with mock.patch("bff.launch.sys.platform", "linux"), \
-                mock.patch("bff.cli.launch_osiris", return_value=0), \
+                mock.patch("bff.launch.glass.show", return_value=0), mock.patch("bff.launch.glass.current_plan", return_value={}), \
                 mock.patch("bff.launch.trusted_bin.which", side_effect=["/fake/herdr", "/fake/terminal"]), \
                 mock.patch("bff.launch.trusted_bin.popen") as popen:
             self.assertEqual(self.command(["start"])[0], 0)
             popen.assert_called_once_with(["/fake/terminal", "-e", "/fake/herdr"], start_new_session=True, inherit=trusted_bin.TOOL_INHERIT)
         with mock.patch("bff.launch.sys.platform", "linux"), \
-                mock.patch("bff.cli.launch_osiris", return_value=0), \
+                mock.patch("bff.launch.glass.show", return_value=0), mock.patch("bff.launch.glass.current_plan", return_value={}), \
                 mock.patch("bff.launch.trusted_bin.which", side_effect=["/fake/herdr", None]):
             result, stdout, stderr = self.command(["start"])
             self.assertEqual(result, 1)
             self.assertIn("unsupported", stdout)
             self.assertIn("Run: /fake/herdr", stdout)
             self.assertNotIn("--session", stdout)
+
+    def test_start_never_opens_bb_osiris(self):
+        with mock.patch("bff.launch.glass.show", return_value=0), mock.patch("bff.launch.glass.current_plan", return_value={}), mock.patch("bff.cli.launch_osiris") as bb, \
+                mock.patch("bff.launch.trusted_bin.which", return_value=None):
+            self.command(["start"])
+        bb.assert_not_called()
 
 
 if __name__ == "__main__":
@@ -110,5 +118,5 @@ class DefaultSessionTests(unittest.TestCase):
         self.assertEqual(launch.herdr_argv("/h", "work"), ["/h", "session", "attach", "work"])
         self.assertIsNone(launch.herdr_argv(None))
         with mock.patch("bff.launch.trusted_bin.which", return_value="/h"):
-            self.assertEqual(launch.launch_plan("u")["herdr"]["argv"], ["/h"])
-            self.assertEqual(launch.launch_plan("u", "work")["herdr"]["argv"], ["/h", "session", "attach", "work"])
+            self.assertEqual(launch.launch_plan()["herdr"]["argv"], ["/h"])
+            self.assertEqual(launch.launch_plan(session="work")["herdr"]["argv"], ["/h", "session", "attach", "work"])

@@ -322,7 +322,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.run_cli(["config", "get", "update.auto"])[1], "true\n")
         code, text, _ = self.run_cli(["config", "list"])
         self.assertEqual(code, 0)
-        self.assertEqual(text.splitlines(), ["update.auto = true", "update.check = true (default)"])
+        self.assertEqual(text.splitlines(), ["factory.enabled = false (default)", "glass.url =  (default)", "update.auto = true", "update.check = true (default)"])
         self.assertTrue(Path(str(paths.state_path(prefix=Path(self.temporary.name)))).is_file())
 
     def test_config_bad_key_and_bad_value_exit_2(self):

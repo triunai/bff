@@ -14,7 +14,7 @@ BFF is a composition layer for running coding agents without losing the plot. It
 - herdr and Gas Town sessions for live panes,
 - Claude Code (hooks, skills, subagents) and Codex for agent runs and transcripts,
 - lefthook and GitHub Actions for gates,
-- Agent Glass for a live, per-session cockpit.
+- Agent Glass for a live, per-session cockpit (the one visual surface `bff start` and `bff glass` open; everything else is the terminal).
 
 Those projects own their features and their credit. BFF adds three things on top: a view of the loop built from recorded evidence, a privacy boundary you can check, and one trusted-binary door for every child process it starts.
 
@@ -28,12 +28,12 @@ The shape of that loop (inputs, orchestration, harness, sandbox, model, testing,
 | --- | --- |
 | `bff init / check / hydrate`, `bff check --run` | Shipped |
 | `bff doctor`, `bff update`, `bff rollback`, `bff config` | Shipped |
-| `bff herdr`, `bff start`, `bff osiris setup / update` | Shipped |
-| `bff osiris factory / worktrees / prune` (terminal apps) | Shipped. `prune` is a dry run unless `--apply` |
+| `bff herdr`, `bff start`, `bff glass`, `bff osiris setup / update` | Shipped. `bff glass` and the Agent Glass launch paths are tested with mocks only; not run against a real Agent Glass |
+| `bff osiris factory / worktrees / prune` (terminal apps) | Shipped. `prune` is a dry run unless `--apply`. `factory` is **off by default** (`bff config set factory.enabled on`); `worktrees`, `prune` and `procs` are always on |
 | Gate recording: `bff gates scan / status / ci / mark / wire` | Shipped. `scan` and `ci` write only under the repo's git directory; `mark` never lets a recording failure change the exit of the hook it wraps (the wired line also keeps the hook's own exit code); `wire` only prints lefthook lines. Not run against a live lefthook in this release |
 | `bff status [--repo P]... [--all] [--json]` (spec in [docs/status-format.md](docs/status-format.md)) | Shipped. Asks the bundled Osiris `loop --once --json` per repo; with no node, no plugin or a failing app a repo gets a gates-only entry and the command still exits 0 |
 | Osiris reads gate files, Factory loop, read-only process feed | In the bundled Osiris 0.4.0. Feeds with no input (incidents, spine threads, leases, or a missing `ci.json`, gates manifest or `.beads`) show "not connected", never zero |
-| Factory loop panel and Processes panel in BB, `bff osiris procs`, `osiris-tui loop --once` | Shipped (read-only; nothing kills a process). Panels not run live in BB. The LOOP tab in `osiris factory` (key `l`) is shipped, tested with fixtures only. Agent Glass: counts only, see [docs/agent-glass.md](docs/agent-glass.md) |
+| Factory loop panel and Processes panel in BB, `bff osiris procs`, `osiris-tui loop --once` | Shipped (read-only; nothing kills a process). Panels not run live in BB. The LOOP tab in `osiris factory` (key `l`) is shipped, tested with fixtures only. The Factory loop in `bff status` and the Factory panels in BB are off by default too: the loop is skipped and labelled disabled, and the panels are unchanged and not audited. Agent Glass: counts only, see [docs/agent-glass.md](docs/agent-glass.md) |
 | Full agent lineage, manual terminal (PTY) recording, enforced hooks and CI adoption, live Beads / Gas / DSH adapters | Not implemented |
 | Windows | `bff`, `doctor`, `update`, `check` and the terminal apps run on Windows CI. `herdr` has a Windows build: `bff doctor` detects it and `bff start` opens it in a Windows Terminal tab. BB and `caffeinate` do not run on Windows |
 
@@ -49,7 +49,7 @@ The gate formats are public and pinned by fixtures: [docs/gates-format.md](docs/
 | beads | Osiris reads it through its CLI (`bd --json`) in the Work surface | Write adapters; live evals |
 | lefthook, GitHub Actions | Scan, run log and CI snapshot, against copies of real config files (fixtures) and `bff gates` end to end in a temp git repo | A recorded gate in a real repo with a real lefthook; `gh` against live GitHub |
 | herdr / Gas Town | herdr is detected and installable by `bff doctor`; `bff start` asks for a herdr session | Gas Town adapters (opt-in experiments, untested live) |
-| Agent Glass | Counts of hook commands from fixtures; a loopback-only link setting | Anything against a real Agent Glass install |
+| Agent Glass | Counts of hook commands from fixtures; a loopback-only link setting; `bff glass` and `bff start` launch plans with mocked processes | Anything against a real Agent Glass install, Agent Glass on Windows |
 | BB | Plugin install and update through BB's public plugin SDK, tested baseline BB 0.45+ with SDK 0.6.15 | Newer BB versions |
 
 ## Install
@@ -105,7 +105,7 @@ Osiris is BFF's workbench, a plugin for **BB**, a separate desktop workbench app
 
 Osiris observes Claude Code and Codex tool calls so you can inspect what happened instead of accepting the agent's recollection of it: native-chat inspection, a searchable Toolcalls surface (`status:error`, `tool:Bash`, `provider:codex`, `duration:>5s`), traces, problem grouping, and a Work surface (board, dependency graph, "decisions waiting on you"). It is evidence-first: a shell exit code is an observation, not necessarily a failure.
 
-Without BB, three terminal apps run from the installed plugin and need Node 22.6 or newer: `bff osiris factory`, `bff osiris worktrees` and `bff osiris prune`.
+Without BB, terminal apps run from the installed plugin and need Node 22.6 or newer: `bff osiris worktrees`, `bff osiris prune` and `bff osiris procs`. `bff osiris factory` is the same kind of app but the Factory is switched off by default; enable it with `bff config set factory.enabled on`.
 
 ```text
    your repository                              your machine
@@ -146,10 +146,14 @@ Metadata only: no message text, no command output, no commit subjects. Metadata 
 ```sh
 bff start
 bff start --print-plan   # the plan without execution
-bff osiris --print-url   # the Osiris URL only
+bff glass                # report Agent Glass and open it
+bff glass --print        # report and print what would open; opens nothing
+bff osiris --print-url   # the BB Osiris URL only (BB is now explicit, not the default)
 ```
 
-`start` opens the existing BB workbench and requests an independent named herdr session on supported platforms. It installs neither application.
+`start` shows Agent Glass (the same path as `bff glass`) and requests an independent herdr session on supported platforms. It installs neither application. `bff glass` reports one of four states (absent, hooks-only, installed, unknown), then opens, in order: the loopback link you set with `bff config set glass.url http://127.0.0.1:<port>` (loopback http only), else the installed app (macOS: `/Applications/agentglass.app`; elsewhere only an `agentglass` executable in a trusted directory), else it prints what is missing and where to get Agent Glass (https://github.com/SirAllap/agentglass/releases). BB Osiris still works as `bff osiris`; it does not run on Windows. Agent Glass has no verified Windows or Linux install location, and its desktop app serves no browser port; none of this has been run against a real Agent Glass.
+
+**The Factory is off by default.** `bff osiris factory` prints "The Factory is disabled" and exits 2, and `bff status` skips the Factory loop and says so. Turn it on with `bff config set factory.enabled on` (off again with `off`); with it on, behaviour is as before.
 
 </details>
 
@@ -164,7 +168,7 @@ bff doctor --offline    # skip BFF's release check
 bff doctor --json       # report only; machine-readable
 ```
 
-`doctor` checks BFF, Herdr, Beads, OMC, OMX, BB and aeh. Where a package manager owns a tool it plans the install or upgrade (Herdr: brew; Beads: brew or npm; OMC and OMX: npm); BB and aeh stay manual. Each action is printed before it runs, run independently and verified afterwards. No `sudo`, no piped installers. It compares BFF's own version with the latest release and prints the install command; it never runs it.
+`doctor` checks BFF, Herdr, Beads, OMC, OMX, BB and aeh, and reports Agent Glass (state plus where to get it; it never installs it). Where a package manager owns a tool it plans the install or upgrade (Herdr: brew; Beads: brew or npm; OMC and OMX: npm); BB and aeh stay manual. Each action is printed before it runs, run independently and verified afterwards. No `sudo`, no piped installers. It compares BFF's own version with the latest release and prints the install command; it never runs it.
 
 </details>
 
@@ -205,7 +209,7 @@ npm run test:osiris
 python3 scripts/build-bff-release.py --output /tmp/bff-release
 ```
 
-Node 24 is used for Osiris development tests only. Osiris source and prebuilt assets live under `plugins/osiris`. The Python CLI is standard library only.
+The terminal apps need Node 22.6 or newer at runtime (declared as `engines.node` in the root `package.json`); Node 24 is what the Osiris development tests are run on, and is not a runtime requirement. Osiris source and prebuilt assets live under `plugins/osiris`. The Python CLI is standard library only.
 
 ## Credits
 

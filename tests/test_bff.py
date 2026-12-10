@@ -378,6 +378,39 @@ class ProjectTests(Scratch):
         self.assertEqual(code, 1)
         self.assertIn('"status": "tool-error"', stdout)
 
+    def test_check_tiers(self):
+        self.init()
+        py = sys.executable
+        mk = lambda name: [py, "-c", "import pathlib;pathlib.Path(%r).write_text('x')" % str(self.repo / name)]
+        self.write_profile(checks={"fast": {"argv": mk("fast.txt"), "tier": "quick"}, "slow": mk("slow.txt"), "explicit": {"argv": mk("explicit.txt"), "tier": "full"}})
+        code, stdout, _ = self.command(["check", "--repo", str(self.repo), "--run", "--tier", "quick"])
+        self.assertEqual(code, 0, stdout)
+        self.assertIn("Tier: quick", stdout)
+        self.assertTrue((self.repo / "fast.txt").exists())
+        self.assertFalse((self.repo / "slow.txt").exists() or (self.repo / "explicit.txt").exists())
+        code, stdout, _ = self.command(["check", "--repo", str(self.repo), "--run"])
+        self.assertEqual(code, 0, stdout)
+        self.assertIn("Tier: all", stdout)
+        self.assertTrue((self.repo / "slow.txt").exists() and (self.repo / "explicit.txt").exists())
+        self.assertEqual(self.command(["check", "--repo", str(self.repo), "--tier", "quick"])[0], 2)
+
+    def test_tier_quick_with_no_quick_checks_says_nothing_ran(self):
+        self.init()
+        self.write_profile(checks={"slow": [sys.executable, "-c", "raise SystemExit(1)"]})
+        code, stdout, _ = self.command(["check", "--repo", str(self.repo), "--run", "--tier", "quick"])
+        self.assertEqual(code, 0)
+        self.assertIn("No checks ran", stdout)
+        self.assertIn("no-quick-checks", stdout)
+        self.assertNotIn('"status": "pass"', stdout)
+
+    def test_bad_check_tier_is_rejected(self):
+        self.init()
+        for bad in ({"argv": ["x"], "tier": "fast"}, {"argv": ["x"], "tier": 1}, {"tier": "quick"}, {"argv": ["x"], "extra": 1}):
+            self.write_profile(checks={"c": bad})
+            code, _, stderr = self.command(["check", "--repo", str(self.repo)])
+            self.assertEqual(code, 2, bad)
+            self.assertIn("Invalid", stderr)
+
     def test_default_root_current_git_and_subdir(self):
         sub = self.repo / "nested"
         sub.mkdir()
