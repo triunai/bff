@@ -209,8 +209,9 @@ def cmd_tui(args):
         raise SystemExit("factory off did not refuse with exit 2 and the how-to-enable line (exit " + str(code) + "): " + out)
     run("tui-factory-enable", ["cmd", "/c", cmd, "config", "set", "factory.enabled", "on"], env=env)
     if shutil.which("node"):
-        code, out = run("tui-factory", ["cmd", "/c", cmd, "osiris", "factory", "--repo", repo, "--once", "--no-color"], env=env)
-        if not out.strip() or "Traceback" in out:
+        # Exit 1 with "feed error: bd is not available" is the honest answer on a runner without bd (the shim used to hide it as 0); a crash is what must fail.
+        code, out = run("tui-factory", ["cmd", "/c", cmd, "osiris", "factory", "--repo", repo, "--once", "--no-color"], env=env, check=False)
+        if code not in (0, 1) or not out.strip() or "Traceback" in out:
             raise SystemExit("factory printed nothing useful: " + out)
 
 
