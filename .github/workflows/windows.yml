@@ -151,6 +151,9 @@ jobs:
       - name: Osiris terminal apps (prune dry run, factory --once) from the installed bff.cmd
         shell: cmd
         run: python .github/ci/windows_smoke.py tui --prefix "%RUNNER_TEMP%\prefix-py" --plugin plugins\osiris
+      - name: Exit codes travel through the installed bff.cmd (bff guard must exit 2 / 0)
+        shell: cmd
+        run: python .github/ci/windows_smoke.py exitcode --prefix "%RUNNER_TEMP%\prefix-py"
       - name: Negative test (a broken bff.cmd must be rejected by the checks)
         shell: cmd
         run: python .github/ci/windows_smoke.py negative --prefix "%RUNNER_TEMP%\prefix-py"

@@ -18,6 +18,9 @@ Versioning policy: [Semantic Versioning](https://semver.org/). While BFF is 0.x,
 - The Factory is off by default (`factory.enabled`). `bff osiris factory` prints one line saying it is disabled and how to enable it, and exits 2; `bff status` skips the Node Factory loop and returns the gates-only entry labelled "The Factory loop is disabled" (`"factory": "disabled"` in `--json`). Turn it on with `bff config set factory.enabled on`; behaviour is then as before. Nothing was deleted and the BB panels are unchanged. `bff osiris worktrees | prune | procs` are not the Factory and stay on.
 - The Windows CI smoke step first asserts the disabled refusal (exit 2 and the how-to-enable line), then enables the setting and runs `factory --once` for real, so both paths stay covered.
 
+### Fixed
+- Windows: the `bff.cmd` launcher ended in `& exit /b`, which handed the caller exit code 0 on real Windows whatever `bff` returned (found by the Windows CI smoke step that expects `bff osiris factory` to exit 2). On Windows `bff guard`, `bff check --run` and `bff gates` therefore never failed a hook or script. The launcher now ends in its own `exit /b %ERRORLEVEL%` line. Affected: every release with the Windows launcher, v0.2.0 through v0.4.1. Existing Windows users: run `bff update` (activation rewrites `bin\bff.cmd` from the new release) or re-run the installer; until then do not rely on exit codes from `bff.cmd`.
+
 ## [0.4.1] - 2026-11-29
 
 Bundled Osiris is unchanged (0.4.0, 5cbb29a, stage stable.3).

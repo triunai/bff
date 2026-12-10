@@ -172,8 +172,10 @@ def windows_launcher(interpreter, release_dir=None, release_name=None):
     cmd.exe would otherwise read the bytes in the OEM code page and not find the interpreter."""
     marker = "REM bff-owned release=" + release_name + "\r\n" if release_name else ""
     root = '"%~dp0.."' if release_dir is None else _cmd_quote(release_dir)
-    line = _cmd_quote(interpreter) + " -c " + '"' + WINDOWS_CODE + '" ' + root + " %* & exit /b\r\n"
-    text = "@echo off\r\n" + marker + line
+    line = _cmd_quote(interpreter) + " -c " + '"' + WINDOWS_CODE + '" ' + root + " %*\r\n"
+    # A bare `& exit /b` on the line above this one handed the caller exit code 0 on real Windows (CI run 48569910111),
+    # so every failing command looked successful. Own line: %ERRORLEVEL% is expanded after the interpreter has run.
+    text = "@echo off\r\n" + marker + line + "exit /b %ERRORLEVEL%\r\n"
     if not text.isascii():
         text = "@echo off\r\nchcp 65001 >nul\r\n" + text[len("@echo off\r\n"):]
     return text.encode("utf-8")
