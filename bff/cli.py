@@ -211,8 +211,10 @@ def main(argv=None):
         command.add_argument("--repo", type=Path, help="Repository to use (default: the one you are in)")
         if name == "check":
             command.add_argument("--run", action="store_true", help="Explicitly execute the profile's named argv checks")
+            command.add_argument("--tier", choices=("quick", "full"), help="With --run: quick runs only checks marked quick, full runs all (default: all)")
         elif name == "hydrate":
             command.add_argument("--ws", help="Select one canonical workstream block")
+    commands.add_parser("guard", help="Agent hook: read a PreToolUse payload on stdin and refuse a short list of hard-to-undo shell commands (exit 2)")
     from . import gates_cli
     gates_cli.add_parser(commands)
     stat = commands.add_parser("status", help="One status across repos (gates, CI, the Factory loop); works without Beadboard")
@@ -277,6 +279,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     canary_printed = False
     try:
+        if args.command == "guard":
+            from . import guard
+            return guard.main()
         if args.command == "start":
             from .launch import start
             return start(args, OSIRIS_URL, launch_osiris)
@@ -349,10 +354,18 @@ def main(argv=None):
         for error in errors:
             print("ERROR: " + error)
         print("Limits: code-header and migration checking are not implemented; hooks/CI are not installed by BFF.")
-        results = run_checks(profile, repo) if args.run and not errors else []
+        if args.tier and not args.run:
+            raise ValueError("--tier needs --run")
+        results = run_checks(profile, repo, args.tier) if args.run and not errors else []
+        configured = bool(profile["checks"])
+        if args.run:
+            print("Tier: " + (args.tier or "all"))
+        if args.run and not errors and not results and configured:
+            print("No checks ran: none are marked tier quick (nothing was checked, this is not a pass).")
         print(json.dumps({"spine": "fail" if errors else "pass", "checks": results,
                           "execution": ("blocked-by-spine-errors" if args.run and errors else
-                                        "ran" if results else "no-checks-configured" if args.run else "not-requested")}, indent=2))
+                                        "ran" if results else "no-quick-checks" if args.run and configured else
+                                        "no-checks-configured" if args.run else "not-requested")}, indent=2))
         return 1 if errors or any(result["status"] != "pass" for result in results) else 0
     except (ValueError, OSError, KeyError, TypeError, UnicodeError, trusted_bin.TimeoutExpired, http.client.HTTPException) as exc:
         if args.command == "check" and not canary_printed:

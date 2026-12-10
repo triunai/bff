@@ -6,6 +6,10 @@ Versioning policy: [Semantic Versioning](https://semver.org/). While BFF is 0.x,
 
 ## [Unreleased]
 
+### Added
+- `bff guard`: a safe-command guard for agent shell tools, meant as a Claude Code PreToolUse hook. It reads the hook payload on stdin and exits 2 for force push, `--no-verify`, `reset --hard`, forced worktree removal, a download piped into a shell, recursive world-writable permissions, printing an env file, and recursive deletes outside build directories. It covers bash, cmd and PowerShell spellings and is pure Python, so one hook line works on Windows, macOS and Linux. Anything it cannot read is allowed.
+- Check tiers: a `.bff.json` check may be `{"argv": [...], "tier": "quick"|"full"}` (a plain argv list stays valid and means full). `bff check --run --tier quick|full` runs the quick checks or all of them; with no `--tier` it runs everything as before, and a quick run with no quick checks says nothing ran. `bff gates wire --kit` prints a starter kit to paste (never installs it): a pre-commit quick entry, a pre-push full entry, the Claude Code `bff guard` hook, and, when the repo has a `package.json`, example fallow checks.
+
 ## [0.4.1] - 2026-11-29
 
 Bundled Osiris is unchanged (0.4.0, 5cbb29a, stage stable.3).

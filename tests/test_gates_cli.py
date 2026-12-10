@@ -69,6 +69,31 @@ class GatesCli(unittest.TestCase):
         self.assertEqual(before, (self.repo / "lefthook.yml").read_text())
 
 
+    def test_wire_kit_without_package_json(self):
+        before = sorted(p.name for p in self.repo.iterdir())
+        code, out = run("gates", "wire", "--kit", "--repo", str(self.repo))
+        self.assertEqual(code, 0)
+        self.assertIn("bff check --run --tier quick", out)
+        self.assertIn("bff check --run --tier full", out)
+        self.assertIn("pre-commit:", out)
+        self.assertIn("pre-push:", out)
+        self.assertIn("PreToolUse", out)
+        self.assertIn("Bash|PowerShell", out)
+        self.assertIn("bff guard", out)
+        self.assertNotIn("fallow", out)
+        self.assertEqual(before, sorted(p.name for p in self.repo.iterdir()))
+
+    def test_wire_kit_with_package_json_adds_fallow_example(self):
+        (self.repo / "package.json").write_text("{}", encoding="utf-8")
+        code, out = run("gates", "wire", "--kit", "--repo", str(self.repo))
+        self.assertEqual(code, 0)
+        self.assertIn("npm install --save-dev fallow", out)
+        self.assertIn('"--staged"', out)
+        self.assertIn('"tier": "quick"', out)
+        self.assertIn('"--ci"', out)
+        self.assertEqual((self.repo / "package.json").read_text(encoding="utf-8"), "{}")
+
+
 class ProcsArgv(unittest.TestCase):
     def test_procs_argv_is_fixed_and_has_no_repo(self):
         args = mock.Mock(json=True)

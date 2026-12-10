@@ -15,3 +15,5 @@ Receipts are useful when a named downstream check consumes them. Bind receipts t
 Apply new rules advisory-first until their baseline is measured and useful; use explicit cutoffs for legacy debt. A pause should have reason and expiry if supported. Baseline checks remain active. Client hooks can be bypassed; configured CI is not proof of branch protection or a completed hosted run.
 
 Configure `.bff.json` checks as argv arrays, for example a project's verified test command. `bff check --run` executes exactly those commands with normal machine permissions. This is an explicit local runner, not an OS sandbox, automatic review fleet or deployment gate.
+
+A check may be marked `{"argv": [...], "tier": "quick"}` in `.bff.json`; a plain argv list is the full tier. A commit hook should run `bff check --run --tier quick` (fast, local, staged-scope checks) and a push or release step should run `bff check --run --tier full`. `bff check --run` with no tier runs every check, and a quick run that finds no quick checks reports that nothing ran, which is not a pass. `bff gates wire --kit` prints the lefthook entries to paste.
