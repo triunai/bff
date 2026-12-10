@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import time
 
-from . import trusted_bin
+from . import state, trusted_bin
 
 STAGES = ("inputs", "todo", "orchestration", "harness", "sandbox", "model", "testing", "review", "ship", "hygiene")
 RANK = {"fail": 0, "running": 1, "warn": 2, "unknown": 3}
@@ -97,11 +97,20 @@ def _gates_only(repo, note):
     return {"repo": str(repo), "source": "gates-only", "worst": None, "stages": [], "gates": _gates_entry(state, counted, repo), "note": note}
 
 
+FACTORY_OFF_NOTE = "The Factory loop is disabled (turn it on with: bff config set factory.enabled on)"
+
+
 def collect(repos, runner=None):
     run = runner or _tui_runner
     entries, ranked = [], []
+    factory = state.factory_enabled()
     for repo in repos:
         repo = Path(repo)
+        if not factory:
+            entry = _gates_only(repo, FACTORY_OFF_NOTE)
+            entry["factory"] = "disabled"
+            entries.append(entry)
+            continue
         try:
             argv = _loop_argv(repo) if runner is None else ["loop", "--once", "--json", "--repo", str(repo)]
             code, out = run(argv)

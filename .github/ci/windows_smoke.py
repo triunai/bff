@@ -177,7 +177,7 @@ def cmd_negative(args):
 
 
 def cmd_tui(args):
-    """prune (dry run) and factory --once against a fixture git repo, through the installed bff.cmd and the checkout's Osiris plugin."""
+    """prune (dry run), the Factory off-by-default refusal, then factory --once (after turning it on) against a fixture git repo, through the installed bff.cmd and the checkout's Osiris plugin."""
     cmd = bff_command(args.prefix)
     repo = Path(tempfile.mkdtemp(prefix="bff-fixture-")) / "repo"
     repo.mkdir()
@@ -188,6 +188,11 @@ def cmd_tui(args):
     code, out = run("tui-prune", ["cmd", "/c", cmd, "osiris", "prune", "--repo", repo], env=env)
     if "Traceback" in out:
         raise SystemExit("prune crashed: " + out)
+    # The Factory is off by default: first prove the refusal path (exit 2, one line, nothing run), then turn it on and exercise the real node path.
+    code, out = run("tui-factory-off", ["cmd", "/c", cmd, "osiris", "factory", "--repo", repo, "--once", "--no-color"], env=env, check=False)
+    if code != 2 or "Factory is disabled" not in out or "bff config set factory.enabled on" not in out:
+        raise SystemExit("factory off did not refuse with exit 2 and the how-to-enable line (exit " + str(code) + "): " + out)
+    run("tui-factory-enable", ["cmd", "/c", cmd, "config", "set", "factory.enabled", "on"], env=env)
     if shutil.which("node"):
         code, out = run("tui-factory", ["cmd", "/c", cmd, "osiris", "factory", "--repo", repo, "--once", "--no-color"], env=env)
         if not out.strip() or "Traceback" in out:

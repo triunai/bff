@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from bff import status
 
@@ -11,6 +12,12 @@ DEMO = (ROOT / "tests" / "fixtures" / "status" / "demo-loop.json").read_text(enc
 
 
 class Status(unittest.TestCase):
+    def setUp(self):
+        # The Factory loop is off by default; these tests are about the loop itself, so they turn it on.
+        patcher = mock.patch("bff.status.state.factory_enabled", return_value=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_loop_report_ranks_and_counts(self):
         report = status.collect([Path("/r/a"), Path("/r/b")], runner=lambda argv: (0, DEMO + "\n"))
         self.assertEqual(report["v"], 1)
@@ -65,6 +72,24 @@ class Status(unittest.TestCase):
             (Path(home) / "Repos" / ".hid" / ".git").mkdir(parents=True)
             names = [p.name for p in status._repos_under(home)]
         self.assertEqual(names, ["a", "b"])
+
+
+class FactoryOff(unittest.TestCase):
+    def test_disabled_loop_is_not_run_and_is_labelled_not_missing_or_zero(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d, mock.patch("bff.status.state.factory_enabled", return_value=False):
+            report = status.collect([Path(d)], runner=lambda argv: calls.append(argv) or (0, DEMO))
+            text = status.render(report)
+        self.assertEqual(calls, [])
+        entry = report["repos"][0]
+        self.assertEqual(entry["source"], "gates-only")
+        self.assertEqual(entry["factory"], "disabled")
+        self.assertEqual(entry["stages"], [])
+        self.assertIn("Factory loop is disabled", entry["note"])
+        self.assertIn("bff config set factory.enabled on", entry["note"])
+        self.assertNotIn("unavailable", entry["note"])
+        self.assertIn("Factory loop is disabled", text)
+        self.assertIsNone(entry["gates"]["pass"])
 
 
 if __name__ == "__main__":

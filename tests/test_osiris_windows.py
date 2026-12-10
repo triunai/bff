@@ -100,6 +100,7 @@ class WindowsTuiLaunch(unittest.TestCase):
 
     def launch(self, node, returncode=0, argv=("osiris", "factory", "--repo", "C:\\My Repos\\wedding site")):
         with mock.patch.dict(os.environ, {"OSIRIS_PLUGIN_DIR": str(self.plugin)}), \
+                mock.patch("bff.cli.state.factory_enabled", return_value=True), \
                 mock.patch("bff.osiris_tui.sys.platform", "win32"), \
                 mock.patch("bff.osiris_tui.trusted_bin.which", side_effect=lambda name, policy=None: node), \
                 mock.patch("bff.osiris_tui.trusted_bin.run", return_value=subprocess.CompletedProcess([], returncode)) as run, \
