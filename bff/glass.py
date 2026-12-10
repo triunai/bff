@@ -19,7 +19,10 @@ from .paths import active_state_path
 
 SETTINGS_MAX_BYTES = 256 * 1024
 AGENT_GLASS_COMMAND_RE = re.compile(r"agentglass", re.IGNORECASE)
-GUARD_RE = re.compile(r"\|\|\s*exit\s+0\b")
+# What Agent Glass's own hooks/install_hooks.py writes (read from github.com/SirAllap/agentglass): POSIX `python3 "<dir>/send_event.py" --event-type <Event> || exit 0`,
+# Windows (PowerShell) `try { & '<py>' '<dir>\\send_event.py' --event-type <Event> } catch {}; exit 0`. The path need not contain the word agentglass.
+AGENT_GLASS_FORWARDER_RE = re.compile(r"send_event\.py\W.*--event-type\b", re.IGNORECASE | re.DOTALL)
+GUARD_RE = re.compile(r"\|\|\s*exit\s+0\b|\bcatch\s*\{\s*\}\s*;\s*exit\s+0\b")
 DETACHED = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: the app must outlive this command
 RELEASES_URL = "https://github.com/SirAllap/agentglass/releases"
 INSTALL_URL = "https://github.com/SirAllap/agentglass/blob/main/docs/INSTALL.md"
@@ -71,7 +74,7 @@ def _count_hook_commands(doc):
                 continue
             for hook in matcher["hooks"]:
                 command = hook.get("command") if _is_record(hook) else None
-                if not isinstance(command, str) or not AGENT_GLASS_COMMAND_RE.search(command):
+                if not isinstance(command, str) or not (AGENT_GLASS_COMMAND_RE.search(command) or AGENT_GLASS_FORWARDER_RE.search(command)):
                     continue
                 commands += 1
                 if GUARD_RE.search(command):
@@ -88,7 +91,7 @@ def _read_settings(path):
             raw = handle.read(SETTINGS_MAX_BYTES + 1)
         if len(raw) > SETTINGS_MAX_BYTES:
             return ("unreadable",)
-        doc = json.loads(raw.decode("utf-8"))
+        doc = json.loads(raw.decode("utf-8-sig"))  # PowerShell 5.1 writes a BOM
     except (OSError, ValueError):  # the parse error is dropped on purpose: its message can quote settings content
         return ("unreadable",)
     return ("read",) + _count_hook_commands(doc)

@@ -35,6 +35,8 @@ The command prints ONE line: a `LoopSnapshot` (`work/loop-contract.ts`: `{v:1, r
 With no Node, no installed plugin, or a failing TUI, a repo gets a gates-only entry: `"source": "gates-only"`, `stages: []`, `worst: null`, and `gates` counted from `bff.gates_log.reduce` over the repo's `G/manifest.json`, `runs.jsonl` and `ci.json`
 (see `docs/gates-format.md`), plus a `note` saying why. The command still exits 0.
 
+With the Factory off (the default; `bff config set factory.enabled on` turns it on) no Node loop runs at all: every repo gets the same gates-only entry with `"factory": "disabled"` and a note saying so, which is different from a loop that failed.
+
 ## Where the repo list comes from (`--all`)
 
 Osiris keeps two lists. Neither is readable by a command line tool, so `--all` uses the third source:

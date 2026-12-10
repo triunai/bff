@@ -58,7 +58,10 @@ class UrlTests(unittest.TestCase):
         self.assertEqual(glass.valid_url("http://localhost:6180/"), "http://localhost:6180")
         for bad in ("https://127.0.0.1:4000", "http://127.0.0.1", "http://example.com:4000", "http://0.0.0.0:4000", "http://[::1]:4000",
                     "http://127.0.0.1:99999", "http://127.0.0.1:0", "http://user@127.0.0.1:4000", "http://127.0.0.1:4000/x",
-                    "http://127.0.0.1:4000?a=1", "http://localhost.evil.com:4000", "ftp://localhost:4000", "localhost:4000", ""):
+                    "http://127.0.0.1:4000?a=1", "http://localhost.evil.com:4000", "ftp://localhost:4000", "localhost:4000", "",
+                    "http://localhost" + "@evil.example:4000", "http://localhost:4000" + "@evil.example", "http://evil.example:4000" + "@localhost:4000", "http://localhost.:4000",
+                    "http://127.0.0.1:04000", "http://127.0.0.1:+4000", "http://127.0.0.1:4000/#x", "http://[::ffff:127.0.0.1]:4000",
+                    "http://127.0.0.2:4000", "http://127.1:4000", "http://localhostx:4000", "http://127.0.0.1:4000\\" + "@evil.example"):
             with self.assertRaises(ValueError, msg=bad):
                 glass.valid_url(bad)
 
@@ -76,6 +79,22 @@ class DetectTests(Fixture):
         self.assertEqual(info["hooks"], {"files": 2, "commands": 3, "guarded": 2})
         self.assertEqual(info["state"], "hooks-only")
         self.assertIs(info["app"], False)
+
+    def test_the_commands_agent_glass_install_hooks_writes_are_counted_whatever_the_checkout_path(self):
+        # Shapes read from hooks/install_hooks.py in github.com/SirAllap/agentglass: POSIX `python3 "<dir>/send_event.py" --event-type <Event> || exit 0`,
+        # Windows (hook shell "powershell") `try { & '<py>' '<dir>\\send_event.py' --event-type <Event> } catch {}; exit 0`.
+        posix = 'python3 "/opt/tools/hooks/send_event.py" --event-type PreToolUse || exit 0'
+        posix_chat = 'python3 "/opt/tools/hooks/send_event.py" --event-type Stop --add-chat || exit 0'
+        windows = "try { & 'py' 'C:\\tools\\hooks\\send_event.py' --event-type PostToolUse } catch {}; exit 0"
+        self.write("home", settings(posix, posix_chat, windows, UNGUARDED, OTHER, "python3 send_event.py", "python3 other.py --event-type Stop"))
+        info = self.detect()
+        self.assertEqual(info["hooks"], {"files": 1, "commands": 4, "guarded": 3})  # UNGUARDED counts through its path word
+
+    def test_a_utf8_bom_in_settings_json_is_tolerated(self):
+        (self.home / ".claude" / "settings.json").write_bytes(b"\xef\xbb\xbf" + settings(GUARDED).encode("utf-8"))
+        info = self.detect()
+        self.assertEqual(info["hooks"]["commands"], 1)
+        self.assertEqual(info["state"], "hooks-only")
 
     def test_absent_needs_every_file_checked_and_the_app_check_conclusive(self):
         self.assertEqual(self.detect()["state"], "absent")
