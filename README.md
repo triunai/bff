@@ -209,7 +209,7 @@ npm run test:osiris
 python3 scripts/build-bff-release.py --output /tmp/bff-release
 ```
 
-Node 24 is used for Osiris development tests only. Osiris source and prebuilt assets live under `plugins/osiris`. The Python CLI is standard library only.
+The terminal apps need Node 22.6 or newer at runtime (declared as `engines.node` in the root `package.json`); Node 24 is what the Osiris development tests are run on, and is not a runtime requirement. Osiris source and prebuilt assets live under `plugins/osiris`. The Python CLI is standard library only.
 
 ## Credits
 
