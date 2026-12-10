@@ -27,7 +27,7 @@ class WindowsLaunch(unittest.TestCase):
         return result, stdout.getvalue(), stderr.getvalue()
 
     def start(self, table, argv=("start",)):
-        with mock.patch("bff.launch.sys.platform", "win32"), mock.patch("bff.cli.launch_osiris", return_value=0), \
+        with mock.patch("bff.launch.sys.platform", "win32"), mock.patch("bff.launch.glass.show", return_value=0), mock.patch("bff.launch.glass.current_plan", return_value={}), \
                 mock.patch("bff.launch.trusted_bin.which", side_effect=which_of(table)), \
                 mock.patch("bff.launch.trusted_bin.popen") as popen, mock.patch("bff.launch.trusted_bin.run") as run:
             result = self.command(list(argv))
@@ -47,7 +47,7 @@ class WindowsLaunch(unittest.TestCase):
         (result, stdout, stderr), popen, run = self.start({"wt": WT, "cmd": CMD})
         self.assertEqual(result, 1)
         self.assertIn("https://herdr.dev/install.ps1", stderr)
-        self.assertIn("bff osiris factory", stderr)
+        self.assertIn("bff glass", stderr)
         popen.assert_not_called()
         run.assert_not_called()
 

@@ -7,7 +7,7 @@ Lives at `paths.state_path()`. Stable shape (a later slice and the Osiris banner
       "method": "script" | "uv" | "brew" | "dev" | "unknown",
       "bff": {"active": "<release id>", "previous": "<release id>" | null},
       "plugin": {"id": "tool-observer", "source": "<bb source string>", "version": "<x.y.z>", "previous_source": "<bb source string>" | null},
-      "config": {"update": {"check": true, "auto": false}},
+      "config": {"update": {"check": true, "auto": false}, "factory": {"enabled": false}, "glass": {"url": ""}},
       "update_check": {"checked_at": "<UTC ISO-8601>", "current": "<x.y.z>", "latest": "<x.y.z>" | null,
                        "available": true | false, "prompted_on": "<YYYY-MM-DD>" | null}
     }
@@ -21,7 +21,7 @@ import tempfile
 from pathlib import Path
 
 SCHEMA_VERSION = 1
-CONFIG_KEYS = {"update.check": (bool, True), "update.auto": (bool, False)}
+CONFIG_KEYS = {"update.check": (bool, True), "update.auto": (bool, False), "factory.enabled": (bool, False), "glass.url": (str, "")}
 _TRUE = ("true", "yes", "on", "1")
 _FALSE = ("false", "no", "off", "0")
 
@@ -95,7 +95,10 @@ def set_config(data, key, raw):
         else:
             raise ValueError("Invalid value for " + key + ": " + repr(raw) + " (allowed: " + ", ".join(_TRUE + _FALSE) + ")")
     else:
-        value = kind(raw)
+        value = kind(raw).strip()
+        if key == "glass.url" and value:
+            from .glass import valid_url  # loopback http only; an empty value clears the setting
+            value = valid_url(value)
     node = data.setdefault("config", {})
     parts = key.split(".")
     for part in parts[:-1]:
@@ -112,3 +115,11 @@ def update_disabled(data, env=None):
     if flag not in ("", "0"):
         return True
     return get_config(data, "update.check") is False
+
+
+def factory_enabled(path=None):
+    """The `factory.enabled` setting (default off). Reads the active state file unless a path is given."""
+    if path is None:
+        from .paths import active_state_path
+        path = active_state_path()
+    return get_config(load(path), "factory.enabled") is True

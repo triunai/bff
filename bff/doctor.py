@@ -6,11 +6,12 @@ before it runs, stable releases only, and nothing runs without a prompt or --yes
 """
 
 import json
+from pathlib import Path
 import re
 import sys
 import urllib.request
 
-from . import __version__, osiris_tui, trusted_bin
+from . import __version__, glass, osiris_tui, trusted_bin
 from .prompt import answer_is_yes
 
 SELF_RELEASE_API = "https://api.github.com/repos/triunai/bff/releases/latest"
@@ -276,6 +277,7 @@ def run_doctor(assume_yes=False, upgrade=True, stdin=None, stdout=None, offline=
         render_self(check_self(fetch=fetch_latest), out)
     rows = survey(upgrade=upgrade)
     planned = render(rows, out)
+    out.write("\n" + glass.doctor_text(glass.detect(Path.cwd())))
     if not planned:
         return 0
     if not assume_yes:

@@ -1,6 +1,5 @@
 """Explicit independent BB and Herdr launch requests; no configuration changes."""
 
-import http.client
 import json
 import ntpath
 import os
@@ -9,11 +8,11 @@ import shlex
 import sys
 import tempfile
 
-from . import osiris_tui, trusted_bin
+from . import glass, osiris_tui, trusted_bin
 
 OWNED_MARKER = "#!/bin/sh\n# BFF-owned Herdr launcher v1\n"
-HERDR_MISSING_ON_WINDOWS = "Herdr not found. Install Herdr for Windows from https://herdr.dev (Windows installer script: https://herdr.dev/install.ps1; read it before running), or use bff osiris factory directly."
-DETACHED = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: a new terminal must outlive this command
+HERDR_MISSING_ON_WINDOWS = "Herdr not found. Install Herdr for Windows from https://herdr.dev (Windows installer script: https://herdr.dev/install.ps1; read it before running), or run bff glass for the visual."
+DETACHED = glass.DETACHED  # a new terminal must outlive this command
 
 
 def herdr_argv(executable, session=None):
@@ -42,13 +41,13 @@ def windows_terminal_argv(terminal, argv):
     return [terminal, "/c", "start", ""] + list(argv)
 
 
-def launch_plan(url, session=None):
+def launch_plan(session=None):
     executable = osiris_tui.which("herdr")
     if osiris_tui.is_windows():
         terminal = windows_terminal()
     else:
         terminal = "/usr/bin/open" if sys.platform == "darwin" else trusted_bin.which("x-terminal-emulator")
-    return {"bb": {"url": url, "action": "open-existing-running-observer"},
+    return {"glass": glass.current_plan(),
             "herdr": {"argv": herdr_argv(executable, session),
                       "session": session or "default",
                       "availability": "available" if executable else "missing",
@@ -86,17 +85,17 @@ def write_launcher(path, argv):
     return path
 
 
-def start(args, url, open_observer):
-    plan = launch_plan(url)
+def start(args):
+    plan = launch_plan()
     if args.print_plan:
         print(json.dumps(plan, indent=2))
         return 0
     failed = False
     try:
-        if open_observer(url, False) != 0:
+        if glass.show(False, Path.cwd(), glass.configured_url()) != 0:
             failed = True
-    except (ValueError, OSError, http.client.HTTPException) as exc:
-        print("BB observer unavailable: " + str(exc) + "; start BB separately.", file=sys.stderr)
+    except (ValueError, OSError, trusted_bin.TimeoutExpired) as exc:
+        print("Agent Glass unavailable: " + str(exc), file=sys.stderr)
         failed = True
     component = plan["herdr"]
     if component["argv"] is None:
