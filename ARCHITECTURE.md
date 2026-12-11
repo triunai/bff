@@ -16,6 +16,10 @@ The self-healing loop uses actual project checks, independent seam review, repro
 
 Telemetry must reveal retained-history caps, missing identities, scan failures, unknown outcomes and timing provenance. No complete-fleet percentage without a known denominator; no recovered/root-cause labels without supporting evidence. Selected diagnostics are transient; metadata exports exclude prompts, tool inputs/outputs and credentials.
 
+## Harness mode
+
+`bff harness` is the harness with nothing else attached: `init` adds the files a repo lacks (never overwriting), `check` adds the decision to ADR links to the spine check, `refs` is the commit-msg gate that ties an agent commit to an id that exists, and `kit` prints hook lines. It is one module (`bff/harness.py`) plus `templates/harness/`; it starts no process of its own and reads only the files the profile binds and the `adr` folder beside the decisions file. With `mode` set to `harness`, `bff start` runs the check and launches nothing.
+
 ## Gates and the Factory loop (0.4.0)
 
 BFF writes gate metadata; Osiris only reads it. The files live under the git common directory (`<git-common-dir>/bff/gates/`) so every worktree of a repo shares one record and nothing is committed or pushed: `manifest.json`, `runs.jsonl` and `ci.json`. Command output, commit subjects and `run:` text are never stored. A gate shows a state only from a recorded run; a missing feed is "not connected", never zero. Formats and reducer rules: [docs/gates-format.md](docs/gates-format.md). Cross-repo status without BB: [docs/status-format.md](docs/status-format.md).

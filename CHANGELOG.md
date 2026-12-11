@@ -7,6 +7,13 @@ Versioning policy: [Semantic Versioning](https://semver.org/). While BFF is 0.x,
 ## [Unreleased]
 
 ### Added
+- Harness mode, the agent harness without BB, Osiris or Agent Glass (Python and git only):
+  - `bff harness init [--repo P]` adds the files a repo lacks and never overwrites one: the `bff init` spine plus `AGENTS.md`, `docs/adr/_template.md`, `docs/branch-ledger.md`, `docs/failure-modes.md`, `docs/ai/briefs/README.md` and `docs/ai/lanes/README.md`. An existing `.bff.json` is kept and the spine files it binds are not written. Unlike `bff init`, it works in a repo that already has some of these files.
+  - `bff harness check [--repo P]` runs the spine check and adds two rules: every `ADR-NNN-*.md` in the `adr` folder beside the decisions file is named in that file, and every `Promote: yes` in a decision names an ADR file that exists. Exit 1 on a finding. A hot state over 40 lines is a warning only.
+  - `bff harness refs <commit-msg-file>` is a commit-msg gate: a commit with a `Co-Authored-By` naming a model needs a `Refs:` trailer in its last paragraph whose ids all exist (`WS-NN`, `D-NNN`, `ADR-NNN`), or `Refs: none (<reason of ten characters or more>)`. Human commits, merges, reverts, fixups and squashes are exempt. A repo without a `.bff.json` exits 2.
+  - `bff harness kit` prints the lefthook and Claude Code lines to paste; it writes nothing.
+  - `bff config set mode harness` (default `full`): `bff start` then runs the harness check and opens nothing. No other command changes.
+  - Not run inside a real lefthook hook yet; tested in temp git repos (`tests/test_harness.py`).
 - `bff glass [--print] [--repo P]`: shows Agent Glass, the one visual surface. It reports one of four states (absent, hooks-only, installed, unknown) from a Python port of the Osiris plugin's detection (hook commands counted in `~/.claude/settings.json`, `<repo>/.claude/settings.json` and `settings.local.json`; counts only, never its payload store), then opens the loopback `glass.url` if set, else the installed app (macOS `/Applications/agentglass.app`; an `agentglass` executable in a trusted directory elsewhere), else says what is missing and links https://github.com/SirAllap/agentglass/releases. Not run against a real Agent Glass: it is not installed on the machine that wrote this, and its Windows and Linux install locations are unverified.
 - `bff config`: `glass.url` (loopback `http://127.0.0.1:<port>` or `http://localhost:<port>` only, empty clears) and `factory.enabled` (default off).
 - `bff doctor` prints an Agent Glass row (state, and the release link when it is not installed). It reports only and never installs it.

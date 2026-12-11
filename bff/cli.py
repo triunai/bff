@@ -196,7 +196,7 @@ def main(argv=None):
     doc.add_argument("--yes", action="store_true", help="Run the install/upgrade plan without prompting")
     doc.add_argument("--no-upgrade", action="store_true", help="Install missing tools only; do not upgrade")
     doc.add_argument("--offline", action="store_true", help="Skip the one GitHub call that checks BFF's own latest release")
-    start = commands.add_parser("start", help="Show Agent Glass and request an independent Herdr session")
+    start = commands.add_parser("start", help="Show Agent Glass and request an independent Herdr session (with mode harness: run the harness check and open nothing)")
     start.add_argument("--print-plan", action="store_true", help="Print argv and targets without launching or writing")
     shown = commands.add_parser("glass", help="Show Agent Glass: report whether it looks set up, then open it (a loopback glass.url, else the installed app)")
     shown.add_argument("--print", action="store_true", help="Report and print what would open; open nothing")
@@ -219,8 +219,9 @@ def main(argv=None):
         elif name == "hydrate":
             command.add_argument("--ws", help="Select one canonical workstream block")
     commands.add_parser("guard", help="Agent hook: read a PreToolUse payload on stdin and refuse a short list of hard-to-undo shell commands (exit 2)")
-    from . import gates_cli
+    from . import gates_cli, harness
     gates_cli.add_parser(commands)
+    harness.add_parser(commands)
     stat = commands.add_parser("status", help="One status across repos (gates, CI, the Factory loop); works without Beadboard")
     stat.add_argument("--repo", type=Path, action="append", help="A repository (repeatable; default: the current directory)")
     stat.add_argument("--all", action="store_true", help="Every repo found one or two levels under ~/Repos")
@@ -271,10 +272,11 @@ def main(argv=None):
     config = commands.add_parser(
         "config", description="Settings: update.check (daily update notice, default on); update.auto (install verified "
         "updates without asking, default off, needs gh installed); factory.enabled (the Factory views, default off); glass.url "
-        "(loopback link for bff glass, default unset). Change one with: bff config set <name> <value>",
+        "(loopback link for bff glass, default unset); mode (full or harness, default full: with harness, bff start runs "
+        "the harness check and opens nothing). Change one with: bff config set <name> <value>",
         help="Read or change bff settings: update.check (daily update notice, default on) and "
         "update.auto (install verified updates without asking, default off; needs gh installed), factory.enabled (Factory views, default off) "
-        "and glass.url (loopback link for bff glass)")
+        "and glass.url (loopback link for bff glass), and mode (full or harness)")
     config_actions = config.add_subparsers(dest="action", required=True)
     config_actions.add_parser("list", help="Print every setting")
     config_get = config_actions.add_parser("get", help="Print one setting")
@@ -288,7 +290,11 @@ def main(argv=None):
         if args.command == "guard":
             from . import guard
             return guard.main()
+        if args.command == "harness":
+            return harness.run(args)
         if args.command == "start":
+            if not args.print_plan and state.harness_mode(active_state_path()):
+                return harness.start()
             from .launch import start
             return start(args)
         if args.command == "glass":

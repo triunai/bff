@@ -28,6 +28,7 @@ The shape of that loop (inputs, orchestration, harness, sandbox, model, testing,
 | --- | --- |
 | `bff init / check / hydrate`, `bff check --run` | Shipped |
 | `bff doctor`, `bff update`, `bff rollback`, `bff config` | Shipped |
+| Harness mode: `bff harness init / check / refs / kit`, `bff config set mode harness` | Unreleased (on `main` after 0.4.1). Tested in temp git repos; not yet run inside a real lefthook hook |
 | `bff herdr`, `bff start`, `bff glass`, `bff osiris setup / update` | Shipped. `bff glass` and the Agent Glass launch paths are tested with mocks only; not run against a real Agent Glass |
 | `bff osiris factory / worktrees / prune` (terminal apps) | Shipped. `prune` is a dry run unless `--apply`. `factory` is **off by default** (`bff config set factory.enabled on`); `worktrees`, `prune` and `procs` are always on |
 | Gate recording: `bff gates scan / status / ci / mark / wire` | Shipped. `scan` and `ci` write only under the repo's git directory; `mark` never lets a recording failure change the exit of the hook it wraps (the wired line also keeps the hook's own exit code); `wire` only prints lefthook lines. Not run against a live lefthook in this release |
@@ -98,6 +99,24 @@ intent -> hydrate -> contract -> owned lane -> evidence -> independent review ->
 - **A checked context graph.** `bff check` validates the bound spine; `bff hydrate` prints context for one workstream without changing files.
 
 The chat is disposable. The spine, the contracts, the commits and the check output are not.
+
+## Harness mode
+
+The agent harness on its own: the doc spine, decisions and ADRs, lane files and commit links. No BB, no Osiris, no Agent Glass, no Node; it is Python and git.
+
+```sh
+bff harness init     # add the files this repo lacks; an existing file is never overwritten
+bff harness check    # the spine, plus: every ADR is named by a decision, every "Promote: yes" names an ADR file
+bff harness refs F   # commit-msg gate: an agent co-authored commit needs a Refs: trailer that resolves
+bff harness kit      # print the lefthook and Claude Code lines to paste; writes nothing
+bff config set mode harness   # bff start then runs the harness check and opens nothing
+```
+
+`init` adds, beside the `bff init` spine: `AGENTS.md` (the rules), `docs/adr/_template.md`, `docs/branch-ledger.md`, `docs/failure-modes.md`, `docs/ai/briefs/` (the ten-part contract) and `docs/ai/lanes/` (lane status files). A repo that already has a `.bff.json` keeps it, and the spine files it binds are left alone wherever they live; ADRs then sit in an `adr` folder beside the bound decisions file.
+
+`refs` exempts human commits. A commit co-authored by a model must carry, in its last paragraph, `Refs: WS-02, D-014` (every id must exist: a `WS-NN` workstream, a `D-NNN` decision or an `ADR-NNN` file) or `Refs: none (<reason>)`. A repo with no `.bff.json` is an error, not a pass.
+
+Limits: nothing is wired until you paste the `kit` lines, git hooks run on your machine only, and a hot state over 40 lines is a warning, not a failure. `mode` changes `bff start` only; every other command works as before. Not in this mode yet: a secrets scan, the fix-needs-a-test gate, a test-integrity check and a generated commit index.
 
 ## What Osiris is
 
